@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { gemini } from '@/lib/ai/gemini';
+import { ONBOARDING_SYSTEM_PROMPT } from '@/lib/ai/prompts';
 
-// Placeholder for onboarding chat API
-// Will integrate with Gemini when GEMINI_API_KEY is set
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { messages, systemPrompt } = body;
+    const { messages } = body;
 
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json(
@@ -14,20 +14,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // TODO: Integrate with Gemini API
-    // const response = await gemini.chat(messages, systemPrompt);
+    if (!process.env.GEMINI_API_KEY) {
+      return NextResponse.json(
+        { success: false, error: 'GEMINI_API_KEY not configured' },
+        { status: 503 }
+      );
+    }
+
+    const response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT);
 
     return NextResponse.json({
       success: true,
       data: {
-        message: 'AI integration coming soon. Using local flow for now.',
-        complete: false,
+        message: response.message,
+        extracted: response.extracted || {},
+        readyForAccount: response.complete ?? response.readyForAccount ?? false,
       },
     });
   } catch (error) {
     console.error('Chat API error:', error);
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     );
   }

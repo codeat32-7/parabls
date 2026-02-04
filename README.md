@@ -53,6 +53,17 @@ Create `.env.local` and add (see `.env.example`):
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
 | `NEXT_PUBLIC_APP_URL` | App URL (e.g. `http://localhost:3000`) |
 
+### Vercel Deployment
+
+In Vercel → Project → Settings → Environment Variables, add:
+
+- `GEMINI_API_KEY` — from [Google AI Studio](https://aistudio.google.com) (required for chat)
+- `NEXT_PUBLIC_SUPABASE_URL` — your Supabase project URL
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — your Supabase anon key
+- `NEXT_PUBLIC_APP_URL` — your Vercel URL (e.g. `https://scout-one.vercel.app`)
+
+Redeploy after adding variables.
+
 ## Project Structure
 
 ```

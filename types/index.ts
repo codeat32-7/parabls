@@ -356,6 +356,7 @@ export interface ChatCompletionResponse {
   message: string;
   extracted?: Record<string, unknown>;
   complete?: boolean;
+  readyForAccount?: boolean;
   nextQuestion?: OnboardingField;
 }
 

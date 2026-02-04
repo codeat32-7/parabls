@@ -1,10 +1,8 @@
 // ============================================
-// ScoutOne - Supabase Client
+// ScoutOne - Supabase Database Functions
 // ============================================
 
-// This file will be configured once Supabase is set up
-// For now, we'll use a placeholder that stores data in memory
-
+import { createClient } from '@/lib/supabase/server';
 import {
   UserProfile,
   ScanCriteria,
@@ -17,101 +15,179 @@ import {
 } from '@/types';
 
 // ============================================
-// Temporary In-Memory Store (Development Only)
-// Replace with Supabase once configured
-// ============================================
-
-interface InMemoryStore {
-  profile: UserProfile | null;
-  scanCriteria: ScanCriteria | null;
-  companies: Company[];
-  jobs: Job[];
-  userJobs: UserJob[];
-  resume: Resume | null;
-  conversation: Conversation | null;
-}
-
-const store: InMemoryStore = {
-  profile: null,
-  scanCriteria: null,
-  companies: [],
-  jobs: [],
-  userJobs: [],
-  resume: null,
-  conversation: null,
-};
-
-// ============================================
 // Profile Operations
 // ============================================
 
-export async function getProfile(): Promise<UserProfile | null> {
-  return store.profile;
+export async function getProfile(userId?: string): Promise<UserProfile | null> {
+  const supabase = await createClient();
+  
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    email: data.email || '',
+    fullName: data.full_name || '',
+    currentCompany: data.current_company,
+    currentRole: data.current_role,
+    yearsExperience: data.years_experience,
+    skills: data.skills || [],
+    dailyWork: data.daily_work,
+    reasonForChange: data.reason_for_change,
+    targetRoles: data.target_roles || [],
+    locationPrefs: data.location_prefs as UserProfile['locationPrefs'],
+    industryPrefs: data.industry_prefs || [],
+    workModePrefs: data.work_mode_prefs as UserProfile['workModePrefs'],
+    riskAppetite: data.risk_appetite as UserProfile['riskAppetite'],
+    onboardingComplete: data.onboarding_complete || false,
+    createdAt: new Date(data.created_at),
+    updatedAt: new Date(data.updated_at),
+  };
 }
 
 export async function updateProfile(
   updates: Partial<UserProfile>
 ): Promise<UserProfile> {
-  if (!store.profile) {
-    store.profile = {
-      id: 'temp-user-id',
-      email: '',
-      fullName: '',
-      currentCompany: null,
-      currentRole: null,
-      yearsExperience: null,
-      skills: [],
-      dailyWork: null,
-      reasonForChange: null,
-      targetRoles: [],
-      locationPrefs: { locations: [], willingToRelocate: false, remotePreferred: true },
-      industryPrefs: [],
-      workModePrefs: [],
-      riskAppetite: null,
-      onboardingComplete: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
-    };
-  } else {
-    store.profile = { ...store.profile, ...updates, updatedAt: new Date() };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new Error('Not authenticated');
   }
-  return store.profile;
+
+  const updateData: Record<string, unknown> = {};
+  
+  if (updates.fullName !== undefined) updateData.full_name = updates.fullName;
+  if (updates.currentCompany !== undefined) updateData.current_company = updates.currentCompany;
+  if (updates.currentRole !== undefined) updateData.current_role = updates.currentRole;
+  if (updates.yearsExperience !== undefined) updateData.years_experience = updates.yearsExperience;
+  if (updates.skills !== undefined) updateData.skills = updates.skills;
+  if (updates.dailyWork !== undefined) updateData.daily_work = updates.dailyWork;
+  if (updates.reasonForChange !== undefined) updateData.reason_for_change = updates.reasonForChange;
+  if (updates.targetRoles !== undefined) updateData.target_roles = updates.targetRoles;
+  if (updates.locationPrefs !== undefined) updateData.location_prefs = updates.locationPrefs;
+  if (updates.industryPrefs !== undefined) updateData.industry_prefs = updates.industryPrefs;
+  if (updates.workModePrefs !== undefined) updateData.work_mode_prefs = updates.workModePrefs;
+  if (updates.riskAppetite !== undefined) updateData.risk_appetite = updates.riskAppetite;
+  if (updates.onboardingComplete !== undefined) updateData.onboarding_complete = updates.onboardingComplete;
+  
+  updateData.updated_at = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .upsert({
+      id: user.id,
+      email: user.email,
+      ...updateData,
+    }, {
+      onConflict: 'id',
+    })
+    .select()
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return getProfile(user.id) as Promise<UserProfile>;
 }
 
 // ============================================
 // Scan Criteria Operations
 // ============================================
 
-export async function getScanCriteria(): Promise<ScanCriteria | null> {
-  return store.scanCriteria;
+export async function getScanCriteria(userId?: string): Promise<ScanCriteria | null> {
+  const supabase = await createClient();
+  
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+
+  const { data, error } = await supabase
+    .from('scan_criteria')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    targetTitles: data.target_titles || [],
+    includeKeywords: data.include_keywords || [],
+    excludeKeywords: data.exclude_keywords || [],
+    roleLevels: data.role_levels || [],
+    timeWindowDays: data.time_window_days || 30,
+    locations: data.locations || [],
+    workModes: data.work_modes || [],
+    industries: data.industries || [],
+    domains: data.domains || [],
+    compensationMin: data.compensation_min,
+    compensationMax: data.compensation_max,
+    updatedAt: new Date(data.updated_at),
+  };
 }
 
 export async function updateScanCriteria(
   updates: Partial<ScanCriteria>
 ): Promise<ScanCriteria> {
-  if (!store.scanCriteria) {
-    store.scanCriteria = {
-      id: 'temp-criteria-id',
-      userId: 'temp-user-id',
-      targetTitles: [],
-      includeKeywords: [],
-      excludeKeywords: [],
-      roleLevels: [],
-      timeWindowDays: 30,
-      locations: [],
-      workModes: [],
-      industries: [],
-      domains: [],
-      compensationMin: null,
-      compensationMax: null,
-      updatedAt: new Date(),
-      ...updates,
-    };
-  } else {
-    store.scanCriteria = { ...store.scanCriteria, ...updates, updatedAt: new Date() };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new Error('Not authenticated');
   }
-  return store.scanCriteria;
+
+  const updateData: Record<string, unknown> = {};
+  
+  if (updates.targetTitles !== undefined) updateData.target_titles = updates.targetTitles;
+  if (updates.includeKeywords !== undefined) updateData.include_keywords = updates.includeKeywords;
+  if (updates.excludeKeywords !== undefined) updateData.exclude_keywords = updates.excludeKeywords;
+  if (updates.roleLevels !== undefined) updateData.role_levels = updates.roleLevels;
+  if (updates.timeWindowDays !== undefined) updateData.time_window_days = updates.timeWindowDays;
+  if (updates.locations !== undefined) updateData.locations = updates.locations;
+  if (updates.workModes !== undefined) updateData.work_modes = updates.workModes;
+  if (updates.industries !== undefined) updateData.industries = updates.industries;
+  if (updates.domains !== undefined) updateData.domains = updates.domains;
+  if (updates.compensationMin !== undefined) updateData.compensation_min = updates.compensationMin;
+  if (updates.compensationMax !== undefined) updateData.compensation_max = updates.compensationMax;
+  
+  updateData.updated_at = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from('scan_criteria')
+    .upsert({
+      user_id: user.id,
+      ...updateData,
+    }, {
+      onConflict: 'user_id',
+    })
+    .select()
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return getScanCriteria(user.id) as Promise<ScanCriteria>;
 }
 
 // ============================================
@@ -119,21 +195,100 @@ export async function updateScanCriteria(
 // ============================================
 
 export async function getCompanies(): Promise<Company[]> {
-  return store.companies;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('companies')
+    .select('*')
+    .order('name');
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    description: c.description,
+    sectors: c.sectors || [],
+    hqLocation: c.hq_location,
+    stage: c.stage as Company['stage'],
+    employeeRange: c.employee_range,
+    atsType: c.ats_type as Company['atsType'],
+    atsIdentifier: c.ats_identifier,
+    careerPageUrl: c.career_page_url,
+    logoUrl: c.logo_url,
+    linkedinUrl: c.linkedin_url,
+    glassdoorUrl: c.glassdoor_url,
+    addedBy: c.added_by as Company['addedBy'],
+    lastScannedAt: c.last_scanned_at ? new Date(c.last_scanned_at) : null,
+    jobCount: c.job_count || 0,
+    createdAt: new Date(c.created_at),
+  }));
 }
 
 export async function getCompanyById(id: string): Promise<Company | null> {
-  return store.companies.find((c) => c.id === id) || null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('companies')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    sectors: data.sectors || [],
+    hqLocation: data.hq_location,
+    stage: data.stage as Company['stage'],
+    employeeRange: data.employee_range,
+    atsType: data.ats_type as Company['atsType'],
+    atsIdentifier: data.ats_identifier,
+    careerPageUrl: data.career_page_url,
+    logoUrl: data.logo_url,
+    linkedinUrl: data.linkedin_url,
+    glassdoorUrl: data.glassdoor_url,
+    addedBy: data.added_by as Company['addedBy'],
+    lastScannedAt: data.last_scanned_at ? new Date(data.last_scanned_at) : null,
+    jobCount: data.job_count || 0,
+    createdAt: new Date(data.created_at),
+  };
 }
 
 export async function addCompany(company: Omit<Company, 'id' | 'createdAt'>): Promise<Company> {
-  const newCompany: Company = {
-    ...company,
-    id: `company-${Date.now()}`,
-    createdAt: new Date(),
-  };
-  store.companies.push(newCompany);
-  return newCompany;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('companies')
+    .insert({
+      name: company.name,
+      slug: company.slug,
+      description: company.description,
+      sectors: company.sectors,
+      hq_location: company.hqLocation,
+      stage: company.stage,
+      employee_range: company.employeeRange,
+      ats_type: company.atsType,
+      ats_identifier: company.atsIdentifier,
+      career_page_url: company.careerPageUrl,
+      logo_url: company.logoUrl,
+      linkedin_url: company.linkedinUrl,
+      glassdoor_url: company.glassdoorUrl,
+      added_by: company.addedBy,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return getCompanyById(data.id) as Promise<Company>;
 }
 
 // ============================================
@@ -141,233 +296,426 @@ export async function addCompany(company: Omit<Company, 'id' | 'createdAt'>): Pr
 // ============================================
 
 export async function getJobs(): Promise<Job[]> {
-  return store.jobs;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .order('posted_at', { ascending: false });
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data.map((j) => ({
+    id: j.id,
+    companyId: j.company_id,
+    externalId: j.external_id,
+    title: j.title,
+    description: j.description,
+    location: j.location,
+    workMode: j.work_mode as Job['workMode'],
+    department: j.department,
+    seniorityLevel: j.seniority_level,
+    requiredSkills: j.required_skills || [],
+    niceToHaveSkills: j.nice_to_have_skills || [],
+    responsibilities: j.responsibilities || [],
+    salaryRange: j.salary_range,
+    externalUrl: j.external_url,
+    source: j.source,
+    postedAt: j.posted_at ? new Date(j.posted_at) : null,
+    scrapedAt: new Date(j.scraped_at),
+  }));
 }
 
 export async function addJobs(jobs: Omit<Job, 'id' | 'scrapedAt'>[]): Promise<Job[]> {
-  const newJobs: Job[] = jobs.map((job, index) => ({
-    ...job,
-    id: `job-${Date.now()}-${index}`,
-    scrapedAt: new Date(),
-  }));
-  store.jobs.push(...newJobs);
-  return newJobs;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('jobs')
+    .insert(
+      jobs.map((j) => ({
+        company_id: j.companyId,
+        external_id: j.external_id,
+        title: j.title,
+        description: j.description,
+        location: j.location,
+        work_mode: j.workMode,
+        department: j.department,
+        seniority_level: j.seniorityLevel,
+        required_skills: j.requiredSkills,
+        nice_to_have_skills: j.niceToHaveSkills,
+        responsibilities: j.responsibilities,
+        salary_range: j.salaryRange,
+        external_url: j.externalUrl,
+        source: j.source,
+        posted_at: j.postedAt?.toISOString(),
+      }))
+    )
+    .select();
+
+  if (error) {
+    throw error;
+  }
+
+  return getJobs();
 }
 
 // ============================================
 // User Job Operations
 // ============================================
 
-export async function getUserJobs(): Promise<UserJob[]> {
-  return store.userJobs.map((uj) => ({
-    ...uj,
-    job: store.jobs.find((j) => j.id === uj.jobId),
+export async function getUserJobs(userId?: string): Promise<UserJob[]> {
+  const supabase = await createClient();
+  
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return [];
+    userId = user.id;
+  }
+
+  const { data, error } = await supabase
+    .from('user_jobs')
+    .select(`
+      *,
+      jobs (*)
+    `)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data.map((uj) => ({
+    id: uj.id,
+    userId: uj.user_id,
+    jobId: uj.job_id,
+    job: uj.jobs ? {
+      id: uj.jobs.id,
+      companyId: uj.jobs.company_id,
+      externalId: uj.jobs.external_id,
+      title: uj.jobs.title,
+      description: uj.jobs.description,
+      location: uj.jobs.location,
+      workMode: uj.jobs.work_mode,
+      department: uj.jobs.department,
+      seniorityLevel: uj.jobs.seniority_level,
+      requiredSkills: uj.jobs.required_skills || [],
+      niceToHaveSkills: uj.jobs.nice_to_have_skills || [],
+      responsibilities: uj.jobs.responsibilities || [],
+      salaryRange: uj.jobs.salary_range,
+      externalUrl: uj.jobs.external_url,
+      source: uj.jobs.source,
+      postedAt: uj.jobs.posted_at ? new Date(uj.jobs.posted_at) : null,
+      scrapedAt: new Date(uj.jobs.scraped_at),
+    } : undefined,
+    status: uj.status as UserJob['status'],
+    fitScore: uj.fit_score as UserJob['fitScore'],
+    fitReasoning: uj.fit_reasoning,
+    skillMatch: uj.skill_match as UserJob['skillMatch'],
+    rejectionReason: uj.rejection_reason as UserJob['rejectionReason'],
+    rejectionNotes: uj.rejection_notes,
+    createdAt: new Date(uj.created_at),
+    updatedAt: new Date(uj.updated_at),
   }));
 }
 
-export async function getUserJobsByStatus(status: string): Promise<UserJob[]> {
-  return store.userJobs
-    .filter((uj) => uj.status === status)
-    .map((uj) => ({
-      ...uj,
-      job: store.jobs.find((j) => j.id === uj.jobId),
-    }));
+export async function getUserJobsByStatus(status: string, userId?: string): Promise<UserJob[]> {
+  const allJobs = await getUserJobs(userId);
+  return allJobs.filter((uj) => uj.status === status);
 }
 
 export async function updateUserJob(
   jobId: string,
   updates: Partial<UserJob>
 ): Promise<UserJob | null> {
-  const index = store.userJobs.findIndex((uj) => uj.jobId === jobId);
-  if (index === -1) {
-    // Create new user job
-    const newUserJob: UserJob = {
-      id: `user-job-${Date.now()}`,
-      userId: 'temp-user-id',
-      jobId,
-      status: 'new',
-      fitScore: null,
-      fitReasoning: null,
-      rejectionReason: null,
-      rejectionNotes: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      ...updates,
-    };
-    store.userJobs.push(newUserJob);
-    return newUserJob;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new Error('Not authenticated');
   }
 
-  store.userJobs[index] = {
-    ...store.userJobs[index],
-    ...updates,
-    updatedAt: new Date(),
-  };
-  return store.userJobs[index];
+  const updateData: Record<string, unknown> = {};
+  
+  if (updates.status !== undefined) updateData.status = updates.status;
+  if (updates.fitScore !== undefined) updateData.fit_score = updates.fitScore;
+  if (updates.fitReasoning !== undefined) updateData.fit_reasoning = updates.fitReasoning;
+  if (updates.skillMatch !== undefined) updateData.skill_match = updates.skillMatch;
+  if (updates.rejectionReason !== undefined) updateData.rejection_reason = updates.rejectionReason;
+  if (updates.rejectionNotes !== undefined) updateData.rejection_notes = updates.rejectionNotes;
+  
+  updateData.updated_at = new Date().toISOString();
+
+  // Check if user_job exists
+  const { data: existing } = await supabase
+    .from('user_jobs')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('job_id', jobId)
+    .single();
+
+  if (existing) {
+    // Update existing
+    const { data, error } = await supabase
+      .from('user_jobs')
+      .update(updateData)
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return getUserJobs(user.id).then((jobs) => jobs.find((j) => j.jobId === jobId) || null);
+  } else {
+    // Create new
+    const { data, error } = await supabase
+      .from('user_jobs')
+      .insert({
+        user_id: user.id,
+        job_id: jobId,
+        ...updateData,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return getUserJobs(user.id).then((jobs) => jobs.find((j) => j.jobId === jobId) || null);
+  }
 }
 
 // ============================================
 // Resume Operations
 // ============================================
 
-export async function getResume(): Promise<Resume | null> {
-  return store.resume;
+export async function getResume(userId?: string): Promise<Resume | null> {
+  const supabase = await createClient();
+  
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+
+  const { data, error } = await supabase
+    .from('resumes')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    summary: data.summary,
+    experience: data.experience || [],
+    education: data.education || [],
+    skillsSection: data.skills_section,
+    projects: data.projects || [],
+    certifications: data.certifications || [],
+    publicSlug: data.public_slug,
+    isPublic: data.is_public || false,
+    updatedAt: new Date(data.updated_at),
+  };
 }
 
 export async function updateResume(updates: Partial<Resume>): Promise<Resume> {
-  if (!store.resume) {
-    store.resume = {
-      id: 'temp-resume-id',
-      userId: 'temp-user-id',
-      summary: null,
-      experience: [],
-      education: [],
-      skillsSection: null,
-      projects: [],
-      certifications: [],
-      publicSlug: null,
-      isPublic: false,
-      updatedAt: new Date(),
-      ...updates,
-    };
-  } else {
-    store.resume = { ...store.resume, ...updates, updatedAt: new Date() };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new Error('Not authenticated');
   }
-  return store.resume;
+
+  const updateData: Record<string, unknown> = {};
+  
+  if (updates.summary !== undefined) updateData.summary = updates.summary;
+  if (updates.experience !== undefined) updateData.experience = updates.experience;
+  if (updates.education !== undefined) updateData.education = updates.education;
+  if (updates.skillsSection !== undefined) updateData.skills_section = updates.skillsSection;
+  if (updates.projects !== undefined) updateData.projects = updates.projects;
+  if (updates.certifications !== undefined) updateData.certifications = updates.certifications;
+  if (updates.publicSlug !== undefined) updateData.public_slug = updates.publicSlug;
+  if (updates.isPublic !== undefined) updateData.is_public = updates.isPublic;
+  
+  updateData.updated_at = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from('resumes')
+    .upsert({
+      user_id: user.id,
+      ...updateData,
+    }, {
+      onConflict: 'user_id',
+    })
+    .select()
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return getResume(user.id) as Promise<Resume>;
 }
 
 // ============================================
 // Conversation Operations
 // ============================================
 
-export async function getConversation(): Promise<Conversation | null> {
-  return store.conversation;
+export async function getConversation(userId?: string): Promise<Conversation | null> {
+  const supabase = await createClient();
+  
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+
+  const { data, error } = await supabase
+    .from('conversations')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    messages: data.messages as ChatMessage[],
+    createdAt: new Date(data.created_at),
+  };
 }
 
 export async function addMessage(message: Omit<ChatMessage, 'id' | 'timestamp'>): Promise<ChatMessage> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new Error('Not authenticated');
+  }
+
   const newMessage: ChatMessage = {
     ...message,
     id: `msg-${Date.now()}`,
     timestamp: new Date(),
   };
 
-  if (!store.conversation) {
-    store.conversation = {
-      id: 'temp-conversation-id',
-      userId: 'temp-user-id',
-      messages: [newMessage],
-      createdAt: new Date(),
-    };
+  // Get or create conversation
+  const { data: existing } = await supabase
+    .from('conversations')
+    .select('*')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+
+  const messages = existing?.messages || [];
+  messages.push(newMessage);
+
+  if (existing) {
+    await supabase
+      .from('conversations')
+      .update({ messages })
+      .eq('id', existing.id);
   } else {
-    store.conversation.messages.push(newMessage);
+    await supabase
+      .from('conversations')
+      .insert({
+        user_id: user.id,
+        messages,
+      });
   }
 
   return newMessage;
 }
 
 export async function clearConversation(): Promise<void> {
-  store.conversation = null;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new Error('Not authenticated');
+  }
+
+  await supabase
+    .from('conversations')
+    .delete()
+    .eq('user_id', user.id);
 }
 
 // ============================================
-// Initialize with seed data (for development)
+// Guest Session Operations (for pre-account conversation)
 // ============================================
 
-export async function seedCompanies(): Promise<void> {
-  const seedData: Omit<Company, 'id' | 'createdAt'>[] = [
-    {
-      name: 'Stripe',
-      slug: 'stripe',
-      description: 'Payment infrastructure for the internet',
-      sectors: ['Fintech', 'SaaS'],
-      hqLocation: 'San Francisco, CA',
-      stage: 'growth',
-      employeeRange: '5000+',
-      atsType: 'greenhouse',
-      atsIdentifier: 'stripe',
-      careerPageUrl: 'https://stripe.com/jobs',
-      logoUrl: null,
-      linkedinUrl: 'https://linkedin.com/company/stripe',
-      glassdoorUrl: null,
-      addedBy: 'curated',
-      lastScannedAt: null,
-      jobCount: 0,
-    },
-    {
-      name: 'Razorpay',
-      slug: 'razorpay',
-      description: 'Payment gateway for India',
-      sectors: ['Fintech', 'SaaS'],
-      hqLocation: 'Bangalore, India',
-      stage: 'series-c',
-      employeeRange: '1000-5000',
-      atsType: 'lever',
-      atsIdentifier: 'razorpay',
-      careerPageUrl: 'https://razorpay.com/careers',
-      logoUrl: null,
-      linkedinUrl: 'https://linkedin.com/company/razorpay',
-      glassdoorUrl: null,
-      addedBy: 'curated',
-      lastScannedAt: null,
-      jobCount: 0,
-    },
-    {
-      name: 'Freshworks',
-      slug: 'freshworks',
-      description: 'Customer engagement software',
-      sectors: ['SaaS', 'Enterprise Software'],
-      hqLocation: 'Chennai, India',
-      stage: 'public',
-      employeeRange: '5000+',
-      atsType: 'greenhouse',
-      atsIdentifier: 'freshworks',
-      careerPageUrl: 'https://www.freshworks.com/careers',
-      logoUrl: null,
-      linkedinUrl: 'https://linkedin.com/company/freshworks',
-      glassdoorUrl: null,
-      addedBy: 'curated',
-      lastScannedAt: null,
-      jobCount: 0,
-    },
-    {
-      name: 'Zoho',
-      slug: 'zoho',
-      description: 'Business software suite',
-      sectors: ['SaaS', 'Enterprise Software'],
-      hqLocation: 'Chennai, India',
-      stage: 'enterprise',
-      employeeRange: '10000+',
-      atsType: 'custom',
-      atsIdentifier: null,
-      careerPageUrl: 'https://www.zoho.com/careers',
-      logoUrl: null,
-      linkedinUrl: 'https://linkedin.com/company/zoho',
-      glassdoorUrl: null,
-      addedBy: 'curated',
-      lastScannedAt: null,
-      jobCount: 0,
-    },
-    {
-      name: 'Atlassian',
-      slug: 'atlassian',
-      description: 'Team collaboration software',
-      sectors: ['SaaS', 'DevTools'],
-      hqLocation: 'Sydney, Australia',
-      stage: 'public',
-      employeeRange: '5000+',
-      atsType: 'greenhouse',
-      atsIdentifier: 'atlassian',
-      careerPageUrl: 'https://www.atlassian.com/company/careers',
-      logoUrl: null,
-      linkedinUrl: 'https://linkedin.com/company/atlassian',
-      glassdoorUrl: null,
-      addedBy: 'curated',
-      lastScannedAt: null,
-      jobCount: 0,
-    },
-  ];
+export async function getGuestSession(sessionId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('guest_sessions')
+    .select('*')
+    .eq('session_id', sessionId)
+    .single();
 
-  for (const company of seedData) {
-    await addCompany(company);
+  if (error || !data) {
+    return null;
   }
+
+  // Check if expired
+  if (new Date(data.expires_at) < new Date()) {
+    await supabase.from('guest_sessions').delete().eq('id', data.id);
+    return null;
+  }
+
+  return data;
+}
+
+export async function saveGuestSession(
+  sessionId: string,
+  conversation: ChatMessage[],
+  extractedData: Record<string, unknown>
+) {
+  const supabase = await createClient();
+  
+  const { data: existing } = await supabase
+    .from('guest_sessions')
+    .select('id')
+    .eq('session_id', sessionId)
+    .single();
+
+  const sessionData = {
+    session_id: sessionId,
+    conversation: conversation as unknown[],
+    extracted_data: extractedData,
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), // 24 hours
+  };
+
+  if (existing) {
+    await supabase
+      .from('guest_sessions')
+      .update(sessionData)
+      .eq('id', existing.id);
+  } else {
+    await supabase
+      .from('guest_sessions')
+      .insert(sessionData);
+  }
+}
+
+export async function deleteGuestSession(sessionId: string) {
+  const supabase = await createClient();
+  await supabase
+    .from('guest_sessions')
+    .delete()
+    .eq('session_id', sessionId);
+}
+
+// Keep seedCompanies for initial data
+export async function seedCompanies(): Promise<void> {
+  // This can be called manually or via API route
+  // Companies will be seeded via Supabase dashboard or migration
 }

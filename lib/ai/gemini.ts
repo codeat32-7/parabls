@@ -97,9 +97,13 @@ class GeminiClient {
 
     const responseText = await this.makeRequest(request);
     
-    // Try to parse as JSON, fall back to plain text
+    // Try to parse as JSON (strip markdown code blocks if present)
     try {
-      return JSON.parse(responseText);
+      let text = responseText.trim();
+      if (text.startsWith('```')) {
+        text = text.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
+      }
+      return JSON.parse(text);
     } catch {
       return { message: responseText };
     }

@@ -1,0 +1,109 @@
+// ============================================
+// ScoutOne - Guest Session Management
+// ============================================
+
+import { ChatMessage } from '@/types';
+
+const SESSION_ID_KEY = 'scoutone_guest_session_id';
+const SESSION_DATA_KEY = 'scoutone_guest_data';
+
+export interface GuestSessionData {
+  sessionId: string;
+  conversation: ChatMessage[];
+  extractedData: Record<string, unknown>;
+}
+
+// Generate or get existing session ID
+export function getOrCreateSessionId(): string {
+  if (typeof window === 'undefined') {
+    return `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  let sessionId = localStorage.getItem(SESSION_ID_KEY);
+  if (!sessionId) {
+    sessionId = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    localStorage.setItem(SESSION_ID_KEY, sessionId);
+  }
+  return sessionId;
+}
+
+// Save guest session locally
+export function saveGuestSessionLocal(data: GuestSessionData): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(SESSION_DATA_KEY, JSON.stringify(data));
+}
+
+// Load guest session from local storage
+export function loadGuestSessionLocal(): GuestSessionData | null {
+  if (typeof window === 'undefined') return null;
+  const data = localStorage.getItem(SESSION_DATA_KEY);
+  if (!data) return null;
+  try {
+    return JSON.parse(data);
+  } catch {
+    return null;
+  }
+}
+
+// Clear guest session
+export function clearGuestSession(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(SESSION_ID_KEY);
+  localStorage.removeItem(SESSION_DATA_KEY);
+}
+
+// Save to Supabase (via API)
+export async function saveGuestSessionRemote(
+  sessionId: string,
+  conversation: ChatMessage[],
+  extractedData: Record<string, unknown>
+): Promise<void> {
+  try {
+    const response = await fetch('/api/guest-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, conversation, extractedData }),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to save session');
+    }
+  } catch (error) {
+    console.error('Failed to save guest session to server:', error);
+    // Don't throw - local storage is fallback
+  }
+}
+
+// Load from Supabase (via API)
+export async function loadGuestSessionRemote(sessionId: string): Promise<GuestSessionData | null> {
+  try {
+    const response = await fetch(`/api/guest-session?sessionId=${sessionId}`);
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = await response.json();
+    if (!data.success || !data.data) {
+      return null;
+    }
+
+    return {
+      sessionId,
+      conversation: data.data.conversation || [],
+      extractedData: data.data.extractedData || {},
+    };
+  } catch (error) {
+    console.error('Failed to load guest session from server:', error);
+    return null;
+  }
+}
+
+// Check if we have all required data for account creation
+export function hasRequiredData(extractedData: Record<string, unknown>): boolean {
+  return !!(
+    extractedData.name &&
+    extractedData.email &&
+    extractedData.currentCompany &&
+    extractedData.currentRole
+  );
+}
