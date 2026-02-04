@@ -334,7 +334,7 @@ export async function addJobs(jobs: Omit<Job, 'id' | 'scrapedAt'>[]): Promise<Jo
     .insert(
       jobs.map((j) => ({
         company_id: j.companyId,
-        external_id: j.external_id,
+        external_id: j.externalId,
         title: j.title,
         description: j.description,
         location: j.location,
