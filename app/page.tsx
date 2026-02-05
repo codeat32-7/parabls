@@ -103,13 +103,19 @@ export default function HomePage() {
         body: JSON.stringify({ messages: apiMessages }),
       });
 
-      const result = await response.json();
-
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to get response');
+      let result: { success: boolean; error?: string; data?: { message?: string; extracted?: Record<string, unknown>; readyForAccount?: boolean } };
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(response.ok ? 'Invalid response from server' : 'Something went wrong. Please try again.');
       }
 
-      const { message: aiResponse, extracted = {}, readyForAccount } = result.data;
+      if (!response.ok || !result.success) {
+        throw new Error(result?.error || 'Something went wrong. Please try again.');
+      }
+
+      const { message: aiResponse, extracted = {}, readyForAccount } = result.data ?? {};
+      const messageText = typeof aiResponse === 'string' ? aiResponse : (aiResponse ? String(aiResponse) : "I didn't get a clear reply. Please try again.");
 
       const updatedExtractedData = {
         ...extractedData,
@@ -123,7 +129,7 @@ export default function HomePage() {
       const assistantMessage: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
         role: 'assistant',
-        content: aiResponse,
+        content: messageText,
         timestamp: new Date(),
       };
 
@@ -139,10 +145,17 @@ export default function HomePage() {
       saveGuestSessionLocal(sessionData);
       await saveGuestSessionRemote(sessionId, finalMessages, updatedExtractedData);
     } catch (err) {
+      const raw = err instanceof Error ? err.message : 'Please try again.';
+      const friendly =
+        raw.includes('Rate limit') || raw.includes('429') || raw.includes('quota')
+          ? 'Rate limit reached. Please try again in a minute.'
+          : raw.length > 200
+            ? 'Something went wrong. Please try again.'
+            : raw;
       const errorMessage: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
         role: 'assistant',
-        content: `Sorry, I had a small hiccup. ${err instanceof Error ? err.message : 'Please try again.'}`,
+        content: `Sorry, I had a small hiccup. ${friendly}`,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errorMessage]);

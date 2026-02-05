@@ -63,8 +63,21 @@ class GeminiClient {
     );
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Gemini API error: ${error}`);
+      const errorText = await response.text();
+      try {
+        const err = JSON.parse(errorText);
+        const code = err?.error?.code ?? err?.error?.status;
+        const msg = err?.error?.message ?? '';
+        if (code === 429 || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota')) {
+          console.error('Gemini rate limit:', errorText);
+          throw new Error('Rate limit reached. Please try again in a minute.');
+        }
+      } catch (e) {
+        if (e instanceof Error && e.message === 'Rate limit reached. Please try again in a minute.')
+          throw e;
+      }
+      console.error('Gemini API error:', errorText);
+      throw new Error('AI is temporarily unavailable. Please try again.');
     }
 
     const data: GeminiResponse = await response.json();
@@ -96,20 +109,52 @@ class GeminiClient {
     };
 
     const responseText = await this.makeRequest(request);
+    return this.parseChatResponse(responseText);
+  }
 
-    // Try to parse as JSON (strip markdown code blocks if present)
+  /**
+   * Parse Gemini's reply into { message, extracted, readyForAccount }.
+   * We ask for JSON in the prompt, but the model may return:
+   * - raw JSON: { "message": "...", ... }
+   * - markdown-wrapped: ```json\n{ ... }\n```
+   * - intro + code block: "Here you go:\n\n```json\n{ ... }\n```"
+   * So we always look for JSON (inside a code block or the whole string) and parse once.
+   */
+  private parseChatResponse(responseText: string): ChatCompletionResponse {
+    const trimmed = responseText.trim();
+
+    // 1) If there's a markdown code block, parse the content inside it (handles any position)
+    const codeBlockMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const jsonCandidate = codeBlockMatch ? codeBlockMatch[1].trim() : trimmed;
+
     try {
-      let text = responseText.trim();
-      if (text.startsWith('```')) {
-        text = text.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?\s*```$/, '');
-      }
-      const parsed = JSON.parse(text);
+      const parsed = JSON.parse(jsonCandidate);
       if (parsed && typeof parsed.message === 'string') {
-        return parsed;
+        return {
+          message: parsed.message,
+          extracted: parsed.extracted ?? {},
+          readyForAccount: parsed.readyForAccount ?? false,
+        };
       }
-      return { message: responseText };
     } catch {
-      // If parse fails, extract "message" so we never show raw JSON to the user
+      // 2) Not valid JSON — try to pull out a {...} object (e.g. trailing text after JSON)
+      const brace = jsonCandidate.indexOf('{');
+      if (brace !== -1) {
+        try {
+          const parsed = JSON.parse(jsonCandidate.slice(brace));
+          if (parsed && typeof parsed.message === 'string') {
+            return {
+              message: parsed.message,
+              extracted: parsed.extracted ?? {},
+              readyForAccount: parsed.readyForAccount ?? false,
+            };
+          }
+        } catch {
+          // fall through to message extraction
+        }
+      }
+
+      // 3) Last resort: extract "message" value from the raw string so we never show JSON
       const start = responseText.indexOf('"message"');
       if (start !== -1) {
         const valueStart = responseText.indexOf('"', start + 10) + 1;
@@ -127,12 +172,13 @@ class GeminiClient {
           const raw = responseText.slice(valueStart, end);
           if (raw.length > 0) {
             const unescaped = raw.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-            return { message: unescaped };
+            return { message: unescaped, extracted: {}, readyForAccount: false };
           }
         }
       }
-      return { message: responseText };
     }
+
+    return { message: responseText, extracted: {}, readyForAccount: false };
   }
 
   // ============================================

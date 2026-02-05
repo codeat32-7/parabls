@@ -22,13 +22,11 @@ export function ChatInterface({
   disabled = false,
 }: ChatInterfaceProps) {
   const [input, setInput] = useState('');
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollBottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    scrollBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   useEffect(() => {
@@ -49,7 +47,7 @@ export function ChatInterface({
   return (
     <div className="flex flex-col h-full">
       {/* Messages */}
-      <ScrollArea className="flex-1 px-4" ref={scrollRef}>
+      <ScrollArea className="flex-1 px-4">
         <div className="space-y-6 py-6 max-w-3xl mx-auto">
           {messages.map((message) => (
             <div
@@ -103,6 +101,7 @@ export function ChatInterface({
               </div>
             </div>
           )}
+          <div ref={scrollBottomRef} aria-hidden />
         </div>
       </ScrollArea>
 

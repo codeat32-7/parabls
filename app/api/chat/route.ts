@@ -23,12 +23,19 @@ export async function POST(request: NextRequest) {
 
     const response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT);
 
-    // Never send raw JSON to the client — show only the conversational message
+    // Never send raw JSON or markdown code blocks to the client
     let message = response.message ?? '';
-    if (typeof message === 'string' && message.trim().startsWith('{')) {
+    if (typeof message !== 'string') message = String(message);
+
+    const trim = message.trim();
+    if (trim.includes('```') || trim.startsWith('{')) {
+      let jsonStr = trim;
+      const codeBlock = trim.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (codeBlock?.[1]) jsonStr = codeBlock[1].trim();
+      else if (trim.startsWith('{')) jsonStr = trim;
       try {
-        const parsed = JSON.parse(message);
-        message = parsed.message ?? message;
+        const parsed = JSON.parse(jsonStr);
+        if (parsed && typeof parsed.message === 'string') message = parsed.message;
       } catch {
         // keep message as-is if parse fails
       }
