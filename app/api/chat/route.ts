@@ -23,10 +23,21 @@ export async function POST(request: NextRequest) {
 
     const response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT);
 
+    // Never send raw JSON to the client — show only the conversational message
+    let message = response.message ?? '';
+    if (typeof message === 'string' && message.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(message);
+        message = parsed.message ?? message;
+      } catch {
+        // keep message as-is if parse fails
+      }
+    }
+
     return NextResponse.json({
       success: true,
       data: {
-        message: response.message,
+        message,
         extracted: response.extracted || {},
         readyForAccount: response.complete ?? response.readyForAccount ?? false,
       },

@@ -96,15 +96,41 @@ class GeminiClient {
     };
 
     const responseText = await this.makeRequest(request);
-    
+
     // Try to parse as JSON (strip markdown code blocks if present)
     try {
       let text = responseText.trim();
       if (text.startsWith('```')) {
-        text = text.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
+        text = text.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?\s*```$/, '');
       }
-      return JSON.parse(text);
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed.message === 'string') {
+        return parsed;
+      }
+      return { message: responseText };
     } catch {
+      // If parse fails, extract "message" so we never show raw JSON to the user
+      const start = responseText.indexOf('"message"');
+      if (start !== -1) {
+        const valueStart = responseText.indexOf('"', start + 10) + 1;
+        if (valueStart > 0) {
+          let end = valueStart;
+          while (end < responseText.length) {
+            const c = responseText[end];
+            if (c === '\\') {
+              end += 2;
+              continue;
+            }
+            if (c === '"') break;
+            end++;
+          }
+          const raw = responseText.slice(valueStart, end);
+          if (raw.length > 0) {
+            const unescaped = raw.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+            return { message: unescaped };
+          }
+        }
+      }
       return { message: responseText };
     }
   }
