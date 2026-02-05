@@ -13,6 +13,7 @@ import {
   loadGuestSessionLocal,
   loadGuestSessionRemote,
   clearGuestSession,
+  deleteGuestSessionRemote,
   hasRequiredData,
 } from '@/lib/guest-session';
 import { createClient } from '@/lib/supabase/client';
@@ -25,16 +26,38 @@ I'll listen, understand, and then find jobs that actually match who you are.
 
 Ready to start? Tell me a bit about yourself!`;
 
+const INITIAL_ASSISTANT_MESSAGE: ChatMessage = {
+  id: '1',
+  role: 'assistant',
+  content: INITIAL_MESSAGE,
+  timestamp: new Date(),
+};
+
+function sanitizeConversation(messages: ChatMessage[]): ChatMessage[] {
+  if (!messages?.length) return [INITIAL_ASSISTANT_MESSAGE];
+  const cleaned = messages.map((msg) => {
+    const content = typeof msg.content === 'string' ? msg.content : String(msg.content ?? '');
+    if (msg.role !== 'assistant') return { ...msg, content };
+    if (content.includes('Gemini API error') || (content.includes('429') && content.includes('"error"'))) {
+      return { ...msg, content: 'Something went wrong. Please try again.' };
+    }
+    if (content.includes('```json') && content.includes('readyForAccount')) {
+      const match = content.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+      const clean = match?.[1]?.replace(/\\n/g, '\n').replace(/\\"/g, '"') ?? 'Something went wrong. Please try again.';
+      return { ...msg, content: clean };
+    }
+    return { ...msg, content };
+  });
+  const first = cleaned[0];
+  if (!first || first.role !== 'assistant' || !first.content.includes('Scout')) {
+    return [INITIAL_ASSISTANT_MESSAGE, ...cleaned];
+  }
+  return cleaned;
+}
+
 export default function HomePage() {
   const router = useRouter();
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: INITIAL_MESSAGE,
-      timestamp: new Date(),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_ASSISTANT_MESSAGE]);
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [extractedData, setExtractedData] = useState<Record<string, unknown>>({});
@@ -46,24 +69,34 @@ export default function HomePage() {
       const id = getOrCreateSessionId();
       setSessionId(id);
 
-      // Try to load existing session
       const local = loadGuestSessionLocal();
-      if (local) {
-        setMessages(local.conversation);
-        setExtractedData(local.extractedData);
-      } else {
-        // Try remote
-        const remote = await loadGuestSessionRemote(id);
-        if (remote) {
-          setMessages(remote.conversation);
-          setExtractedData(remote.extractedData);
-          saveGuestSessionLocal(remote);
-        }
+      if (local?.conversation?.length) {
+        setMessages(sanitizeConversation(local.conversation));
+        setExtractedData(local.extractedData ?? {});
+        return;
+      }
+      const remote = await loadGuestSessionRemote(id);
+      if (remote?.conversation?.length) {
+        const sanitized = sanitizeConversation(remote.conversation);
+        setMessages(sanitized);
+        setExtractedData(remote.extractedData ?? {});
+        saveGuestSessionLocal({ sessionId: id, conversation: sanitized, extractedData: remote.extractedData ?? {} });
       }
     };
 
     initSession();
   }, []);
+
+  const handleStartNewConversation = async () => {
+    const oldSessionId = sessionId;
+    if (oldSessionId) await deleteGuestSessionRemote(oldSessionId);
+    clearGuestSession();
+    setMessages([INITIAL_ASSISTANT_MESSAGE]);
+    setExtractedData({});
+    setShowAccountModal(false);
+    const newId = getOrCreateSessionId();
+    setSessionId(newId);
+  };
 
   // Check if user is already logged in
   useEffect(() => {
@@ -214,8 +247,15 @@ export default function HomePage() {
             </div>
             <span className="text-lg font-semibold">ScoutOne</span>
           </div>
-          <div className="text-sm text-muted-foreground">
-            Your AI job scout
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleStartNewConversation}
+              className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
+            >
+              Start new conversation
+            </button>
+            <span className="text-sm text-muted-foreground">Your AI job scout</span>
           </div>
         </div>
       </header>

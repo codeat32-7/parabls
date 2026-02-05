@@ -45,11 +45,20 @@ export function loadGuestSessionLocal(): GuestSessionData | null {
   }
 }
 
-// Clear guest session
+// Clear guest session (local only; call deleteGuestSessionRemote first to clear Supabase)
 export function clearGuestSession(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(SESSION_ID_KEY);
   localStorage.removeItem(SESSION_DATA_KEY);
+}
+
+// Delete guest session from Supabase (so it is not restored on other devices or later)
+export async function deleteGuestSessionRemote(sessionId: string): Promise<void> {
+  try {
+    await fetch(`/api/guest-session?sessionId=${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+  } catch (error) {
+    console.error('Failed to delete guest session from server:', error);
+  }
 }
 
 // Save to Supabase (via API)
