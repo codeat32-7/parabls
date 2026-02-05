@@ -12,7 +12,7 @@ import {
 } from '@/types';
 
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const MODEL = 'gemini-1.5-flash-001';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 
 interface GeminiMessage {
   role: 'user' | 'model';
