@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
         message,
         extracted: response.extracted || {},
         readyForAccount: response.complete ?? response.readyForAccount ?? false,
+        suggestions: response.suggestions || null,
       },
     });
   } catch (error) {

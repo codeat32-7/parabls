@@ -358,6 +358,10 @@ export interface ChatCompletionResponse {
   complete?: boolean;
   readyForAccount?: boolean;
   nextQuestion?: OnboardingField;
+  suggestions?: {
+    targetRoles?: string[] | null;
+    dailyWork?: string | null;
+  } | null;
 }
 
 export interface FitAnalysisResponse {

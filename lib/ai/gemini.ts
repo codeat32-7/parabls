@@ -134,6 +134,7 @@ class GeminiClient {
           message: parsed.message,
           extracted: parsed.extracted ?? {},
           readyForAccount: parsed.readyForAccount ?? false,
+          suggestions: parsed.suggestions ?? null,
         };
       }
     } catch {
@@ -147,6 +148,7 @@ class GeminiClient {
               message: parsed.message,
               extracted: parsed.extracted ?? {},
               readyForAccount: parsed.readyForAccount ?? false,
+              suggestions: parsed.suggestions ?? null,
             };
           }
         } catch {
@@ -172,13 +174,13 @@ class GeminiClient {
           const raw = responseText.slice(valueStart, end);
           if (raw.length > 0) {
             const unescaped = raw.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-            return { message: unescaped, extracted: {}, readyForAccount: false };
+            return { message: unescaped, extracted: {}, readyForAccount: false, suggestions: null };
           }
         }
       }
     }
 
-    return { message: responseText, extracted: {}, readyForAccount: false };
+    return { message: responseText, extracted: {}, readyForAccount: false, suggestions: null };
   }
 
   // ============================================

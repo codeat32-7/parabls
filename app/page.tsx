@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Compass } from 'lucide-react';
 import { ChatInterface } from '@/components/chat/chat-interface';
-import { CreateAccountModal } from '@/components/auth/create-account-modal';
 import { ChatMessage } from '@/types';
 import {
   getOrCreateSessionId,
@@ -15,8 +14,12 @@ import {
   clearGuestSession,
   deleteGuestSessionRemote,
   hasRequiredData,
+  hasMandatorySearchData,
 } from '@/lib/guest-session';
 import { createClient } from '@/lib/supabase/client';
+
+/** Max conversation length to control onboarding cost (user + assistant messages). ~12 exchanges. */
+const MAX_ONBOARDING_MESSAGES = 24;
 
 const INITIAL_MESSAGE = `Hey! I'm Scout, your AI job search companion. 👋
 
@@ -61,7 +64,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [extractedData, setExtractedData] = useState<Record<string, unknown>>({});
-  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [isCreatingAccount, setIsCreatingAccount] = useState(false);
 
   // Initialize session
   useEffect(() => {
@@ -93,7 +96,7 @@ export default function HomePage() {
     clearGuestSession();
     setMessages([INITIAL_ASSISTANT_MESSAGE]);
     setExtractedData({});
-    setShowAccountModal(false);
+    setIsCreatingAccount(false);
     const newId = getOrCreateSessionId();
     setSessionId(newId);
   };
@@ -136,7 +139,7 @@ export default function HomePage() {
         body: JSON.stringify({ messages: apiMessages }),
       });
 
-      let result: { success: boolean; error?: string; data?: { message?: string; extracted?: Record<string, unknown>; readyForAccount?: boolean } };
+      let result: { success: boolean; error?: string; data?: { message?: string; extracted?: Record<string, unknown>; readyForAccount?: boolean; suggestions?: { targetRoles?: string[]; dailyWork?: string } } };
       try {
         result = await response.json();
       } catch {
@@ -147,17 +150,17 @@ export default function HomePage() {
         throw new Error(result?.error || 'Something went wrong. Please try again.');
       }
 
-      const { message: aiResponse, extracted = {}, readyForAccount } = result.data ?? {};
+      const { message: aiResponse, extracted = {}, readyForAccount, suggestions } = result.data ?? {};
       const messageText = typeof aiResponse === 'string' ? aiResponse : (aiResponse ? String(aiResponse) : "I didn't get a clear reply. Please try again.");
 
+      // Merge extracted data with suggestions
       const updatedExtractedData = {
         ...extractedData,
         ...extracted,
+        // Apply suggestions if user hasn't provided the data yet
+        ...(suggestions?.targetRoles && !extracted.targetRoles && !extractedData.targetRoles ? { targetRoles: suggestions.targetRoles } : {}),
+        ...(suggestions?.dailyWork && !extracted.dailyWork && !extractedData.dailyWork ? { dailyWork: suggestions.dailyWork } : {}),
       };
-
-      if (readyForAccount && hasRequiredData(updatedExtractedData)) {
-        setShowAccountModal(true);
-      }
 
       const assistantMessage: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
@@ -177,6 +180,31 @@ export default function HomePage() {
       };
       saveGuestSessionLocal(sessionData);
       await saveGuestSessionRemote(sessionId, finalMessages, updatedExtractedData);
+
+      // Cost control: cap onboarding length — redirect once we hit max messages
+      if (finalMessages.length >= MAX_ONBOARDING_MESSAGES) {
+        setTimeout(() => {
+          router.push('/jobs');
+          router.refresh();
+        }, 1500);
+      }
+
+      // Auto-create account silently when ready (no modal)
+      if (readyForAccount && hasRequiredData(updatedExtractedData) && !isCreatingAccount) {
+        setIsCreatingAccount(true);
+        // Create account in background, continue conversation
+        handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then(() => {
+          // After account creation, check if we have mandatory search data
+          // If yes, redirect to jobs; if no, continue conversation
+          if (hasMandatorySearchData(updatedExtractedData)) {
+            // Small delay to let user see the AI's response
+            setTimeout(() => {
+              router.push('/jobs');
+              router.refresh();
+            }, 2000);
+          }
+        });
+      }
     } catch (err) {
       const raw = err instanceof Error ? err.message : 'Please try again.';
       const friendly =
@@ -197,9 +225,12 @@ export default function HomePage() {
     }
   };
 
-  const handleCreateAccount = async (email: string, fullName: string) => {
+  // Silent account creation - continues conversation, doesn't redirect immediately
+  const handleCreateAccountSilently = async (email: string, fullName: string): Promise<void> => {
     if (!sessionId) {
-      throw new Error('Session ID is required');
+      console.error('Session ID is required');
+      setIsCreatingAccount(false);
+      return;
     }
 
     try {
@@ -217,13 +248,12 @@ export default function HomePage() {
       const data = await response.json();
 
       if (!data.success) {
-        throw new Error(data.error || 'Failed to create account');
+        console.error('Account creation failed:', data.error);
+        setIsCreatingAccount(false);
+        return;
       }
 
-      // Clear guest session
-      clearGuestSession();
-
-      // Sign in with auto-generated password and redirect
+      // Sign in with auto-generated password silently
       try {
         const supabase = createClient();
         const temporaryPassword = data.data?.temporaryPassword;
@@ -234,33 +264,35 @@ export default function HomePage() {
             password: temporaryPassword 
           });
           
-          if (signInError) {
-            console.error('Sign in error:', signInError);
-            // Account was created, redirect to login page
-            router.push('/login?email=' + encodeURIComponent(email));
-            return;
+          if (!signInError) {
+            // Successfully signed in - store creation time for verification reminder
+            if (data.data?.user?.id) {
+              localStorage.setItem(`user_created_at_${data.data.user.id}`, new Date().toISOString());
+            }
+            // Don't redirect yet - let conversation continue
+            // User will be redirected to /jobs when they navigate or after collecting mandatory data
           }
-          
-          // Successfully signed in - store creation time for verification reminder
-          if (data.data?.user?.id) {
-            localStorage.setItem(`user_created_at_${data.data.user.id}`, new Date().toISOString());
-          }
-          
-          // Redirect to jobs
-          router.push('/jobs');
-          router.refresh();
-        } else {
-          // No password returned, redirect to login
-          router.push('/login?email=' + encodeURIComponent(email));
         }
       } catch (signInErr) {
         console.error('Sign in error:', signInErr);
-        // Account was created, redirect to login page
-        router.push('/login?email=' + encodeURIComponent(email));
       }
+      
+      // Clear guest session but keep conversation going
+      clearGuestSession();
+      setIsCreatingAccount(false);
     } catch (error) {
       console.error('Account creation error:', error);
-      throw error;
+      setIsCreatingAccount(false);
+    }
+  };
+
+  // Legacy function kept for modal (though modal is now removed)
+  const handleCreateAccount = async (email: string, fullName: string) => {
+    await handleCreateAccountSilently(email, fullName);
+    // After silent creation, redirect if we have mandatory search data
+    if (hasMandatorySearchData(extractedData)) {
+      router.push('/jobs');
+      router.refresh();
     }
   };
 
@@ -304,14 +336,7 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Account Creation Modal */}
-      <CreateAccountModal
-        open={showAccountModal}
-        onClose={() => setShowAccountModal(false)}
-        onSubmit={handleCreateAccount}
-        defaultEmail={extractedData.email as string}
-        defaultName={extractedData.name as string}
-      />
+      {/* Account creation happens silently in background - no modal */}
     </div>
   );
 }

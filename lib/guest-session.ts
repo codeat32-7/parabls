@@ -116,3 +116,13 @@ export function hasRequiredData(extractedData: Record<string, unknown>): boolean
     extractedData.currentRole
   );
 }
+
+// Check if we have mandatory search data (for basic job search)
+export function hasMandatorySearchData(extractedData: Record<string, unknown>): boolean {
+  const targetRoles = extractedData.targetRoles;
+  const hasTargetRoles = Array.isArray(targetRoles) && targetRoles.length > 0;
+  const hasDailyWork = !!extractedData.dailyWork;
+  const hasYearsExperience = typeof extractedData.yearsExperience === 'number' && extractedData.yearsExperience > 0;
+  
+  return hasTargetRoles && hasDailyWork && hasYearsExperience;
+}
