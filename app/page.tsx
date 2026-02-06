@@ -199,19 +199,17 @@ export default function HomePage() {
         }, 1500);
       }
 
-      // Auto-create account silently when ready (no modal)
-      if (readyForAccount && hasRequiredData(updatedExtractedData) && !isCreatingAccount) {
+      // Create account only after we have full onboarding (all questions answered). Never push to login mid-flow.
+      const hasFullOnboarding =
+        hasRequiredData(updatedExtractedData) && hasMandatorySearchData(updatedExtractedData);
+      if (readyForAccount && hasFullOnboarding && !isCreatingAccount) {
         setIsCreatingAccount(true);
-        // Create account in background, continue conversation
         handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then(() => {
-          // After account creation, if we have mandatory search data show loading and redirect
-          if (hasMandatorySearchData(updatedExtractedData)) {
-            setIsRedirectingToPlatform(true);
-            setTimeout(() => {
-              router.push('/jobs');
-              router.refresh();
-            }, 1200);
-          }
+          setIsRedirectingToPlatform(true);
+          setTimeout(() => {
+            router.push('/jobs');
+            router.refresh();
+          }, 1200);
         });
       }
     } catch (err) {

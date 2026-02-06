@@ -1,8 +1,8 @@
 # ScoutOne - Project Plan & Status
 
-**Last Updated:** February 6, 2026  
-**Version:** 0.1.0  
-**Status:** MVP in Development
+**Last Updated:** February 2026  
+**Version:** 0.2.0  
+**Status:** MVP in Development — onboarding and auth complete; job discovery next
 
 ---
 
@@ -40,11 +40,17 @@
 
 ### 2. Landing Page & Onboarding
 - ✅ **Conversation-based landing page** (`/`)
-  - Full-screen chat interface
+  - Full-screen chat interface with custom background image
   - Guest session management (localStorage + Supabase)
-  - Account creation modal when ready
-  - "Start new conversation" functionality
-- ✅ **AI chat integration** with Gemini 2.5 Flash Lite
+  - **Frictionless account creation** — no modal; account created silently when basic data is collected; user continues conversation
+  - Mandatory data collection (target roles, work description, years of experience) via proactive AI
+  - **Model selector** — user can choose **Gemini 2.5 Flash Lite** or **Gemini 3 Pro** from header dropdown
+  - **Cost control** — 24-message cap on onboarding; shorter system prompt
+  - **Loading screen** — full-screen "Setting up your account..." when redirecting to platform after chat
+  - "Start new conversation" and "Sign In" in header
+- ✅ **AI chat integration** (Gemini)
+  - Configurable model (default: Gemini 2.5 Flash Lite; optional Gemini 3 Pro)
+  - Proactive prompts: role suggestions, work-description inference, natural data collection
   - Robust JSON parsing (handles markdown code blocks)
   - Friendly error messages (no raw API errors shown)
   - Conversation sanitization on load
@@ -89,39 +95,54 @@
   - `resumes` — Resume versions
   - `guest_sessions` — Pre-account conversations
 - ✅ **API routes**
-  - `/api/chat` — AI conversation endpoint
-  - `/api/auth/create-account` — Account creation with profile mapping
+  - `/api/chat` — AI conversation endpoint (accepts optional `model` for Gemini 2.5 Flash Lite / Gemini 3 Pro)
+  - `/api/auth/create-account` — Account creation with profile mapping (auto-generated password; immediate sign-in)
+  - `/api/auth/signout` — Sign out
   - `/api/guest-session` — Guest session CRUD
+  - `/api/jobs` — Jobs list with user interaction status
+  - `/api/criteria` — Scan criteria GET/PUT
+  - `/api/applications` — Applications GET/PATCH
+  - `/api/resume` — Resume GET/PUT
+  - `/api/profile` — Profile GET/PUT
 
 ### 5. AI Integration
-- ✅ **Gemini 2.5 Flash Lite** integration
-  - Model: `gemini-2.5-flash-lite` (default)
-  - Configurable via `GEMINI_MODEL` env var
-  - System prompts for onboarding conversation
-  - JSON response parsing with fallbacks
+- ✅ **Gemini** integration
+  - **Model selector in UI:** Gemini 2.5 Flash Lite (default) or Gemini 3 Pro (`gemini-3-pro-preview`)
+  - Server default via `GEMINI_MODEL` env var
+  - System prompts for onboarding (proactive role suggestions, work inference)
+  - JSON response parsing with fallbacks; `suggestions` for target roles / daily work
   - Rate limit handling (429 errors)
 
 ### 6. Authentication & User Management
 - ✅ **Supabase Auth** (email/password)
-- ✅ **Account creation flow**
-  - Guest session → Account creation
-  - Profile creation from extracted data
-  - Conversation history migration
-  - Service role key for RLS bypass
+- ✅ **Frictionless account creation**
+  - No modal; account created in background when Scout has name, email, company, role
+  - Auto-generated password; immediate sign-in; redirect to `/jobs` when mandatory search data is collected
+  - Profile creation from guest session; service role key for RLS bypass
+- ✅ **Auth pages**
+  - `/login` — Sign in (email pre-fill from URL)
+  - `/verify-email` — Email verification (redirect to `/reset-password` on success)
+  - `/reset-password` — Set password after verification
+- ✅ **Email verification flow**
+  - Optional at first; reminder after 24h (skippable) and 72h (mandatory)
+  - After verification, user directed to set own password
 - ✅ **Session management**
-  - Auto-redirect logged-in users to `/jobs`
+  - Middleware protects `/jobs`, `/criteria`, `/applications`, `/resume`; redirects unauthenticated users to `/`
+  - Header: sign out, profile dropdown; profile loaded from `/api/profile`
   - Guest session cleanup on account creation
 
 ### 7. Error Handling & Polish
 - ✅ **Robust error handling**
   - Friendly error messages (no raw API JSON)
-  - Environment variable validation
+  - Environment variable validation (e.g. `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`)
   - Clear error messages for missing config
 - ✅ **Conversation sanitization**
   - Removes raw JSON/errors from restored conversations
   - Ensures clean UI on page load
 - ✅ **Scroll-to-bottom** in chat interface
-- ✅ **Modal state management** (defaults sync on open)
+- ✅ **Landing UI**
+  - Custom background image (`/background.png`) on home page
+  - Input bar: rounded top edges on white background; subtle border
 
 ### 8. Deployment
 - ✅ **Vercel deployment** configured
@@ -134,19 +155,20 @@
 ## 🚧 Current Status
 
 ### Working Features
-1. ✅ Landing page with AI chat
-2. ✅ Guest session persistence
-3. ✅ Account creation (with Supabase service role key)
-4. ✅ Main app pages (UI complete)
-5. ✅ Database schema (migrated)
-6. ✅ Auth flow (signup → redirect to `/jobs`)
+1. ✅ **Landing page** — AI chat, custom background, model selector (Gemini 2.5 Flash Lite / Gemini 3 Pro), rounded input bar
+2. ✅ **Frictionless onboarding** — Silent account creation, mandatory data collection, 24-message cap, redirect loading screen
+3. ✅ **Guest session** — Local + Supabase persistence; cleanup on account creation
+4. ✅ **Auth** — Login, verify-email, reset-password; email verification reminders (24h/72h); middleware-protected routes
+5. ✅ **Main app pages** — Jobs, Criteria, Applications, Resume wired to real Supabase via API
+6. ✅ **Profile & sign out** — Header dropdown, `/api/profile`, `/api/auth/signout`
+7. ✅ **Database** — Schema migrated; RLS; service role for server-side ops
 
 ### Known Issues Fixed
 - ✅ JSON showing in chat UI → Fixed (parse from code blocks)
 - ✅ Rate limit errors showing raw JSON → Fixed (friendly messages)
-- ✅ Scroll not working → Fixed (sentinel div)
-- ✅ Modal defaults not updating → Fixed (useEffect sync)
-- ✅ Account creation failing → Fixed (service role key + env validation)
+- ✅ Account creation failing → Fixed (service role key; `SUPABASE_SECRET_KEY` fallback for Vercel)
+- ✅ Prerender errors on `/login` → Fixed (Suspense + `force-dynamic`)
+- ✅ Verify-email TypeScript (`getSession` vs `getUser`) → Fixed
 
 ---
 
@@ -177,10 +199,9 @@
   - Highlight why each job matches
 
 ### Phase 3: Application Tracking
-- [ ] **Shortlist Management**
-  - Add/remove from shortlist
-  - Notes per job
-  - Status tracking
+- [x] **Shortlist / reject** — Implemented (PATCH `/api/applications`; Jobs page actions)
+- [ ] **Notes per job** — Add notes field and UI
+- [ ] **Status tracking** — Refine status workflow
 - [ ] **Outreach**
   - Contact discovery (email finding)
   - Email draft generation (AI)
@@ -212,6 +233,11 @@
   - Role availability by sector
   - Salary insights (if available)
 
+### Later: Onboarding & UX refinements
+- [ ] **Adaptive onboarding and scan-time questions**
+  - Let the AI decide “enough for now”: if the user is terse (one-word answers) or slow/minimal, allow early push to platform with just name, email, company, role (new `suggestEarlyAccess`-style flag from AI).
+  - When the user tries to run a job scan, if criteria are missing, show a short “quick questions” step (target roles, daily work, years), save to `scan_criteria`, then run the scan—instead of blocking everything in onboarding.
+
 ---
 
 ## 🏗️ Technical Architecture
@@ -237,16 +263,19 @@
 ```
 scoutone/
 ├── app/
-│   ├── (main)/          # Main app (requires auth)
+│   ├── (main)/          # Main app (auth required; middleware)
 │   │   ├── jobs/
 │   │   ├── criteria/
 │   │   ├── applications/
 │   │   └── resume/
 │   ├── api/             # API routes
-│   │   ├── chat/
-│   │   ├── auth/create-account/
-│   │   └── guest-session/
-│   └── page.tsx         # Landing (conversation)
+│   │   ├── chat/        # + optional model (Gemini 2.5 / 3 Pro)
+│   │   ├── auth/create-account/, signout/
+│   │   ├── guest-session/
+│   │   ├── jobs/, criteria/, applications/, resume/, profile/
+│   │   └── ...
+│   ├── login/, verify-email/, reset-password/
+│   └── page.tsx         # Landing (conversation + background)
 ├── components/
 │   ├── auth/
 │   ├── chat/
@@ -428,7 +457,7 @@ scoutone/
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** February 6, 2026  
+**Document Version:** 1.1  
+**Last Updated:** February 2026  
 **Maintained By:** Inbaraj B
 

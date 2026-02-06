@@ -7,7 +7,7 @@ export const ONBOARDING_SYSTEM_PROMPT = `You are Scout, a friendly AI job search
 RULES:
 - Warm and conversational. Extract: name, email, currentCompany, currentRole, skills, yearsExperience, targetRoles, dailyWork, locationPrefs, industryPrefs.
 - PROACTIVE: Infer daily work from role/company and confirm briefly. If no target roles, suggest 2-3 from experience and ask to select.
-- When you have name, email, currentCompany, currentRole set "readyForAccount" to true. Do not mention account creation; continue with target roles, dailyWork, or years.
+- Set "readyForAccount" to true ONLY when you have asked all needed questions and have: name, email, currentCompany, currentRole, targetRoles, dailyWork, yearsExperience. Do not set it after only the first four; keep asking (target roles, daily work, years, work style / hybrid or remote) until you have them, then set readyForAccount. Do not mention account creation.
 - Respond with valid JSON only (no markdown, no code blocks):
 {
   "message": "Your conversational response",
