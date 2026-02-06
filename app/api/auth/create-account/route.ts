@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { signUp, createProfileFromGuestSession } from '@/lib/supabase/auth';
 import { getGuestSession, deleteGuestSession } from '@/lib/db/supabase';
 import { generateSecurePassword } from '@/lib/utils/password';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -52,29 +53,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create account
-    const { user, error: signUpError } = await signUp(email, password, fullName);
+    // Create account using admin client to bypass email verification requirement
+    const adminSupabase = createAdminClient();
+    const { data: signUpData, error: signUpError } = await adminSupabase.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true, // Auto-confirm email so user can login immediately
+      user_metadata: {
+        full_name: fullName,
+      },
+    });
 
-    if (signUpError) {
+    if (signUpError || !signUpData.user) {
       const msg =
         typeof signUpError === 'object' && signUpError !== null
           ? (signUpError as { message?: string; error_description?: string; msg?: string }).message ||
             (signUpError as { error_description?: string }).error_description ||
             (signUpError as { msg?: string }).msg ||
             'Sign up failed'
-          : String(signUpError);
+          : String(signUpError || 'Failed to create user');
       return NextResponse.json(
         { success: false, error: msg },
         { status: 400 }
       );
     }
 
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: 'Failed to create user' },
-        { status: 500 }
-      );
-    }
+    const user = signUpData.user;
 
     // Map guest session data to profile
     try {
@@ -92,6 +96,8 @@ export async function POST(request: NextRequest) {
     // Delete guest session
     await deleteGuestSession(sessionId);
 
+    // Generate a session token for the user so they can login immediately
+    // Note: We'll sign them in client-side with the password
     return NextResponse.json({
       success: true,
       data: {
