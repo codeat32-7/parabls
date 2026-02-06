@@ -161,16 +161,14 @@ export default function HomePage() {
         throw new Error(result?.error || 'Something went wrong. Please try again.');
       }
 
-      const { message: aiResponse, extracted = {}, readyForAccount, suggestions } = result.data ?? {};
+      const { message: aiResponse, extracted = {}, readyForAccount } = result.data ?? {};
       const messageText = typeof aiResponse === 'string' ? aiResponse : (aiResponse ? String(aiResponse) : "I didn't get a clear reply. Please try again.");
 
-      // Merge extracted data with suggestions
+      // Only merge what was actually extracted from the user (no suggestions).
+      // Suggestions are for display only — we don't redirect until the user has answered.
       const updatedExtractedData: Record<string, unknown> = {
         ...extractedData,
         ...extracted,
-        // Apply suggestions if user hasn't provided the data yet
-        ...(suggestions?.targetRoles && !extracted.targetRoles && !extractedData.targetRoles ? { targetRoles: suggestions.targetRoles } : {}),
-        ...(suggestions?.dailyWork && !extracted.dailyWork && !extractedData.dailyWork ? { dailyWork: suggestions.dailyWork } : {}),
       };
 
       const assistantMessage: ChatMessage = {
