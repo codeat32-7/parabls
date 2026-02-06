@@ -24,12 +24,12 @@ export default function VerifyEmailPage() {
       const type = hashParams.get('type');
       
       if (accessToken && type === 'signup') {
-        // User clicked verification link
-        const { data, error } = await supabase.auth.getSession();
+        // User clicked verification link - get user to check verification status
+        const { data: { user }, error } = await supabase.auth.getUser();
         
-        if (data.session && data.user?.email_confirmed_at) {
+        if (user && user.email_confirmed_at) {
           setStatus('verified');
-          setEmail(data.user.email || '');
+          setEmail(user.email || '');
           
           // Redirect to password reset after 2 seconds
           setTimeout(() => {
