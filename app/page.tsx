@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Compass, Loader2 } from 'lucide-react';
 import { ChatInterface } from '@/components/chat/chat-interface';
@@ -18,6 +18,7 @@ import {
 } from '@/lib/guest-session';
 import { createClient } from '@/lib/supabase/client';
 import { ALLOWED_CHAT_MODELS } from '@/lib/ai/gemini';
+import { VaultHero } from '@/components/landing/vault-hero';
 
 const CHAT_MODEL_STORAGE_KEY = 'scoutone_chat_model';
 
@@ -70,6 +71,7 @@ export default function HomePage() {
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [isRedirectingToPlatform, setIsRedirectingToPlatform] = useState(false);
   const [chatModel, setChatModel] = useState<string>(ALLOWED_CHAT_MODELS[0].id);
+  const chatSectionRef = useRef<HTMLDivElement>(null);
 
   // Sync chat model from localStorage (avoids hydration mismatch)
   useEffect(() => {
@@ -368,8 +370,11 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* Landing hero: vault + CTA */}
+      <VaultHero onStart={() => chatSectionRef.current?.scrollIntoView({ behavior: 'smooth' })} />
+
       {/* Chat Interface */}
-      <div className="flex-1 flex flex-col max-w-5xl mx-auto w-full">
+      <div ref={chatSectionRef} className="flex-1 flex flex-col max-w-5xl mx-auto w-full scroll-mt-4">
         <ChatInterface
           messages={messages}
           onSendMessage={handleSendMessage}
