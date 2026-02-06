@@ -52,9 +52,21 @@ export function CreateAccountModal({
     }
 
     setIsLoading(true);
+    
+    // Add timeout to prevent infinite loading
+    const timeoutId = setTimeout(() => {
+      setIsLoading(false);
+      setError('Request timed out. Please try again.');
+    }, 30000); // 30 second timeout
+
     try {
       await onSubmit(email, password, fullName);
+      // Success - close modal and reset state
+      clearTimeout(timeoutId);
+      setIsLoading(false);
+      onClose();
     } catch (err) {
+      clearTimeout(timeoutId);
       setError(err instanceof Error ? err.message : 'Failed to create account');
       setIsLoading(false);
     }

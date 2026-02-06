@@ -198,12 +198,11 @@ export default function HomePage() {
   };
 
   const handleCreateAccount = async (email: string, password: string, fullName: string) => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      throw new Error('Session ID is required');
+    }
 
     try {
-      // Get guest session data
-      const guestData = loadGuestSessionLocal();
-      
       // Call API to create account and map guest session
       const response = await fetch('/api/auth/create-account', {
         method: 'POST',
@@ -226,10 +225,28 @@ export default function HomePage() {
       clearGuestSession();
 
       // Sign in and redirect
-      const supabase = createClient();
-      await supabase.auth.signInWithPassword({ email, password });
-      
-      router.push('/jobs');
+      try {
+        const supabase = createClient();
+        const { error: signInError } = await supabase.auth.signInWithPassword({ 
+          email, 
+          password 
+        });
+        
+        if (signInError) {
+          console.error('Sign in error:', signInError);
+          // Account was created, but sign-in failed - redirect anyway, user can sign in manually
+          router.push('/');
+          return;
+        }
+        
+        // Successfully signed in - redirect to jobs
+        router.push('/jobs');
+        router.refresh();
+      } catch (signInErr) {
+        console.error('Sign in error:', signInErr);
+        // Account was created, redirect to home where user can sign in
+        router.push('/');
+      }
     } catch (error) {
       console.error('Account creation error:', error);
       throw error;
