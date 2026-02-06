@@ -154,7 +154,7 @@ export default function HomePage() {
       const messageText = typeof aiResponse === 'string' ? aiResponse : (aiResponse ? String(aiResponse) : "I didn't get a clear reply. Please try again.");
 
       // Merge extracted data with suggestions
-      const updatedExtractedData = {
+      const updatedExtractedData: Record<string, unknown> = {
         ...extractedData,
         ...extracted,
         // Apply suggestions if user hasn't provided the data yet
