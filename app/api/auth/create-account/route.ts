@@ -2,8 +2,33 @@ import { NextRequest, NextResponse } from 'next/server';
 import { signUp, createProfileFromGuestSession } from '@/lib/supabase/auth';
 import { getGuestSession, deleteGuestSession } from '@/lib/db/supabase';
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
 export async function POST(request: NextRequest) {
   try {
+    if (!SUPABASE_URL?.trim() || !SUPABASE_ANON_KEY?.trim()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Supabase URL and Anon Key are required. In Vercel: Settings → Environment Variables → add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY from your Supabase project (Settings → API).',
+        },
+        { status: 503 }
+      );
+    }
+    if (!SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Supabase Service Role Key is required for account creation. In Vercel: Settings → Environment Variables → add SUPABASE_SERVICE_ROLE_KEY (from Supabase Settings → API → service_role secret).',
+        },
+        { status: 503 }
+      );
+    }
+
     const { email, password, fullName, sessionId } = await request.json();
 
     if (!email || !password || !fullName || !sessionId) {
