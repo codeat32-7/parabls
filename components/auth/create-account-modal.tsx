@@ -10,7 +10,7 @@ import { Loader2 } from 'lucide-react';
 interface CreateAccountModalProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (email: string, password: string, fullName: string) => Promise<void>;
+  onSubmit: (email: string, fullName: string) => Promise<void>;
   defaultEmail?: string;
   defaultName?: string;
 }
@@ -23,7 +23,6 @@ export function CreateAccountModal({
   defaultName = '',
 }: CreateAccountModalProps) {
   const [email, setEmail] = useState(defaultEmail);
-  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState(defaultName);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -32,7 +31,6 @@ export function CreateAccountModal({
     if (open) {
       setEmail(defaultEmail ?? '');
       setFullName(defaultName ?? '');
-      setPassword('');
       setError('');
     }
   }, [open, defaultEmail, defaultName]);
@@ -41,13 +39,8 @@ export function CreateAccountModal({
     e.preventDefault();
     setError('');
 
-    if (!email || !password || !fullName) {
+    if (!email || !fullName) {
       setError('Please fill in all fields');
-      return;
-    }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
       return;
     }
 
@@ -60,7 +53,7 @@ export function CreateAccountModal({
     }, 30000); // 30 second timeout
 
     try {
-      await onSubmit(email, password, fullName);
+      await onSubmit(email, fullName);
       // Success - close modal and reset state
       clearTimeout(timeoutId);
       setIsLoading(false);
@@ -105,20 +98,9 @@ export function CreateAccountModal({
               required
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create a secure password"
-              disabled={isLoading}
-              required
-              minLength={6}
-            />
+          <div className="bg-muted/50 rounded-lg p-3">
             <p className="text-xs text-muted-foreground">
-              At least 6 characters
+              We'll create a secure password for you. You can set your own password after verifying your email.
             </p>
           </div>
           {error && (

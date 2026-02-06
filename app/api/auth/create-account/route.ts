@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { signUp, createProfileFromGuestSession } from '@/lib/supabase/auth';
 import { getGuestSession, deleteGuestSession } from '@/lib/db/supabase';
+import { generateSecurePassword } from '@/lib/utils/password';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -30,14 +31,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { email, password, fullName, sessionId } = await request.json();
+    const { email, fullName, sessionId } = await request.json();
 
-    if (!email || !password || !fullName || !sessionId) {
+    if (!email || !fullName || !sessionId) {
       return NextResponse.json(
-        { success: false, error: 'Email, password, name, and session ID required' },
+        { success: false, error: 'Email, name, and session ID required' },
         { status: 400 }
       );
     }
+
+    // Generate secure password automatically
+    const password = generateSecurePassword();
 
     // Get guest session data
     const guestSession = await getGuestSession(sessionId);
@@ -95,6 +99,8 @@ export async function POST(request: NextRequest) {
           id: user.id,
           email: user.email,
         },
+        temporaryPassword: password, // Return password so frontend can sign in immediately
+        message: 'Account created successfully. You can sign in immediately. Please verify your email within 24-72 hours to set your own password.',
       },
     });
   } catch (error) {

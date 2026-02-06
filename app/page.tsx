@@ -197,19 +197,18 @@ export default function HomePage() {
     }
   };
 
-  const handleCreateAccount = async (email: string, password: string, fullName: string) => {
+  const handleCreateAccount = async (email: string, fullName: string) => {
     if (!sessionId) {
       throw new Error('Session ID is required');
     }
 
     try {
-      // Call API to create account and map guest session
+      // Call API to create account and map guest session (password will be auto-generated)
       const response = await fetch('/api/auth/create-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email,
-          password,
           fullName,
           sessionId,
         }),
@@ -240,6 +239,10 @@ export default function HomePage() {
         }
         
         // Successfully signed in - redirect to jobs
+        // Store user creation time for verification reminder
+        if (data.data?.user?.id) {
+          localStorage.setItem(`user_created_at_${data.data.user.id}`, new Date().toISOString());
+        }
         router.push('/jobs');
         router.refresh();
       } catch (signInErr) {
@@ -271,6 +274,13 @@ export default function HomePage() {
               className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
             >
               Start new conversation
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/login')}
+              className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
+            >
+              Sign In
             </button>
             <span className="text-sm text-muted-foreground">Your AI job scout</span>
           </div>
