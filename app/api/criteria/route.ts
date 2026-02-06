@@ -19,11 +19,29 @@ export async function GET(request: NextRequest) {
     let criteria = await getScanCriteria(user.id);
     const profile = await getProfile(user.id);
 
-    // If no criteria or criteria empty but profile has onboarding data, sync from profile (e.g. existing users)
-    const criteriaEmpty = !criteria || !(criteria.targetTitles?.length);
+    // Sync from profile so existing accounts see conversation data (not only new signups)
     const profileHasData = profile?.targetRoles?.length;
-    if (profile && (criteriaEmpty && profileHasData)) {
-      await updateScanCriteria(buildScanCriteriaFromProfile(profile));
+    const noCriteria = !criteria;
+    const criteriaEmpty = !criteria?.targetTitles?.length;
+    // Old seed had empty include_keywords; if profile has skills, treat as stale and overwrite from profile
+    const looksLikeOldSeed =
+      criteria &&
+      !(criteria.includeKeywords?.length) &&
+      (profile?.skills?.length || profile?.targetRoles?.length);
+    if (profile && profileHasData && (noCriteria || criteriaEmpty || looksLikeOldSeed)) {
+      const fromProfile = buildScanCriteriaFromProfile(profile);
+      // Merge: for existing criteria with old seed, overwrite with profile; otherwise only set missing fields
+      const updates =
+        noCriteria || criteriaEmpty || looksLikeOldSeed
+          ? fromProfile
+          : {
+              targetTitles: criteria!.targetTitles?.length ? criteria!.targetTitles : fromProfile.targetTitles,
+              includeKeywords: criteria!.includeKeywords?.length ? criteria!.includeKeywords : fromProfile.includeKeywords,
+              workModes: criteria!.workModes?.length ? criteria!.workModes : fromProfile.workModes,
+              locations: criteria!.locations?.length ? criteria!.locations : fromProfile.locations,
+              industries: criteria!.industries?.length ? criteria!.industries : fromProfile.industries,
+            };
+      await updateScanCriteria(updates);
       criteria = await getScanCriteria(user.id);
     }
 
