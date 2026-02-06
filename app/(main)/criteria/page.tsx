@@ -40,6 +40,7 @@ export default function CriteriaPage() {
 
   const [newTitle, setNewTitle] = useState('');
   const [newKeyword, setNewKeyword] = useState('');
+  const [newExcludeKeyword, setNewExcludeKeyword] = useState('');
   const [newLocation, setNewLocation] = useState('');
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export default function CriteriaPage() {
       
       if (result.success) {
         if (result.data) {
-          setCriteria(result.data);
+          setCriteria({ ...defaultCriteria, ...result.data });
         } else {
           setCriteria(defaultCriteria);
         }
@@ -253,6 +254,28 @@ export default function CriteriaPage() {
           {/* Exclude Keywords */}
           <div>
             <label className="text-sm font-medium mb-2 block">Exclude Keywords</label>
+            <div className="flex gap-2 mb-2">
+              <Input
+                placeholder="Add keyword to exclude..."
+                value={newExcludeKeyword}
+                onChange={(e) => setNewExcludeKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    addItem('excludeKeywords', newExcludeKeyword);
+                    setNewExcludeKeyword('');
+                  }
+                }}
+              />
+              <Button
+                size="icon"
+                onClick={() => {
+                  addItem('excludeKeywords', newExcludeKeyword);
+                  setNewExcludeKeyword('');
+                }}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
             <div className="flex flex-wrap gap-2">
               {(criteria.excludeKeywords || []).map((keyword, index) => (
                 <Badge key={index} variant="destructive" className="gap-1">
