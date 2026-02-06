@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -14,66 +14,17 @@ import {
   ThumbsUp,
   ThumbsDown,
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
+import { Job } from '@/types';
 
-// Mock data for demonstration
-const mockJobs = [
-  {
-    id: '1',
-    title: 'Senior Software Engineer',
-    company: {
-      name: 'Stripe',
-      stage: 'Growth',
-      location: 'San Francisco, CA',
-    },
-    location: 'Remote (US)',
-    workMode: 'remote',
-    postedAt: '3 days ago',
-    fitScore: 'strong_fit',
-    fitReasoning: 'Your payments experience at your current company directly matches. You exceed the 5-year requirement.',
-    requiredSkills: ['Python', 'TypeScript', 'PostgreSQL', 'AWS'],
-    matchedSkills: ['Python', 'TypeScript', 'PostgreSQL'],
-    source: 'Greenhouse',
-    externalUrl: 'https://stripe.com/jobs',
-  },
-  {
-    id: '2',
-    title: 'Staff Engineer - Platform',
-    company: {
-      name: 'Razorpay',
-      stage: 'Series D',
-      location: 'Bangalore, India',
-    },
-    location: 'Bangalore (Hybrid)',
-    workMode: 'hybrid',
-    postedAt: '1 week ago',
-    fitScore: 'good_fit',
-    fitReasoning: 'Strong technical match. The role requires more distributed systems experience than you currently have.',
-    requiredSkills: ['Go', 'Kubernetes', 'Microservices', 'PostgreSQL'],
-    matchedSkills: ['PostgreSQL', 'Microservices'],
-    source: 'Lever',
-    externalUrl: 'https://razorpay.com/careers',
-  },
-  {
-    id: '3',
-    title: 'Engineering Manager',
-    company: {
-      name: 'Freshworks',
-      stage: 'Public',
-      location: 'Chennai, India',
-    },
-    location: 'Chennai (Office)',
-    workMode: 'office',
-    postedAt: '2 weeks ago',
-    fitScore: 'stretch',
-    fitReasoning: 'You have the technical skills but limited people management experience. This would be a growth opportunity.',
-    requiredSkills: ['Team Leadership', 'Agile', 'System Design', 'Stakeholder Management'],
-    matchedSkills: ['System Design', 'Agile'],
-    source: 'Greenhouse',
-    externalUrl: 'https://freshworks.com/careers',
-  },
-];
+interface JobWithUserData extends Job {
+  status?: string | null;
+  fitScore?: string | null;
+  fitReasoning?: string | null;
+  skillMatch?: { matched: string[]; missing: string[] } | null;
+}
 
 const fitScoreConfig = {
   strong_fit: {
@@ -100,24 +51,101 @@ const fitScoreConfig = {
 
 export default function JobsPage() {
   const [isScanning, setIsScanning] = useState(false);
-  const [jobs, setJobs] = useState(mockJobs);
+  const [jobs, setJobs] = useState<JobWithUserData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadJobs();
+  }, []);
+
+  const loadJobs = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await fetch('/api/jobs');
+      const result = await response.json();
+      
+      if (result.success) {
+        setJobs(result.data || []);
+      } else {
+        setError(result.error || 'Failed to load jobs');
+      }
+    } catch (err) {
+      setError('Failed to load jobs');
+      console.error('Error loading jobs:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleScan = async () => {
     setIsScanning(true);
-    // Simulate scanning delay
+    // TODO: Implement actual job scanning
     await new Promise((resolve) => setTimeout(resolve, 2000));
     setIsScanning(false);
+    loadJobs(); // Refresh after scan
   };
 
-  const handleShortlist = (jobId: string) => {
-    console.log('Shortlisted:', jobId);
-    // TODO: Implement shortlist functionality
+  const handleShortlist = async (jobId: string) => {
+    try {
+      const response = await fetch('/api/applications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId, status: 'shortlisted' }),
+      });
+      
+      if (response.ok) {
+        loadJobs(); // Refresh to show updated status
+      }
+    } catch (err) {
+      console.error('Failed to shortlist job:', err);
+    }
   };
 
-  const handleReject = (jobId: string) => {
-    console.log('Rejected:', jobId);
-    // TODO: Implement reject functionality
+  const handleReject = async (jobId: string) => {
+    try {
+      const response = await fetch('/api/applications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId, status: 'rejected' }),
+      });
+      
+      if (response.ok) {
+        loadJobs(); // Refresh to show updated status
+      }
+    } catch (err) {
+      console.error('Failed to reject job:', err);
+    }
   };
+
+  const formatDate = (date: Date | null) => {
+    if (!date) return 'Unknown';
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return '1 day ago';
+    if (diffDays < 7) return `${diffDays} days ago`;
+    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+    return `${Math.floor(diffDays / 30)} months ago`;
+  };
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+            <h3 className="text-lg font-medium mb-2">Error loading jobs</h3>
+            <p className="text-muted-foreground text-center mb-4">{error}</p>
+            <Button onClick={loadJobs}>Try Again</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -125,10 +153,10 @@ export default function JobsPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
-            Showing {jobs.length} jobs matching your criteria
+            {loading ? 'Loading jobs...' : `Showing ${jobs.length} jobs matching your criteria`}
           </p>
         </div>
-        <Button onClick={handleScan} disabled={isScanning}>
+        <Button onClick={handleScan} disabled={isScanning || loading}>
           {isScanning ? (
             <>
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
@@ -145,7 +173,7 @@ export default function JobsPage() {
 
       {/* Job Cards */}
       <div className="space-y-4">
-        {isScanning ? (
+        {loading || isScanning ? (
           // Loading skeletons
           Array.from({ length: 3 }).map((_, i) => (
             <Card key={i}>
@@ -168,9 +196,27 @@ export default function JobsPage() {
               </CardContent>
             </Card>
           ))
+        ) : jobs.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No jobs found</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                Start by scanning for jobs or updating your search criteria.
+              </p>
+              <Button onClick={handleScan}>
+                <Sparkles className="mr-2 h-4 w-4" />
+                Scan Jobs
+              </Button>
+            </CardContent>
+          </Card>
         ) : (
           jobs.map((job) => {
-            const fitConfig = fitScoreConfig[job.fitScore as keyof typeof fitScoreConfig];
+            const fitConfig = job.fitScore
+              ? fitScoreConfig[job.fitScore as keyof typeof fitScoreConfig]
+              : null;
+            const matchedSkills = job.skillMatch?.matched || [];
+            
             return (
               <Card key={job.id} className="overflow-hidden">
                 <CardContent className="p-6">
@@ -178,58 +224,76 @@ export default function JobsPage() {
                   <div className="flex items-start justify-between mb-4">
                     <div>
                       <h3 className="text-lg font-semibold">{job.title}</h3>
-                      <div className="flex items-center gap-2 mt-1 text-muted-foreground">
-                        <Building2 className="h-4 w-4" />
-                        <span>{job.company.name}</span>
-                        <span className="text-xs">•</span>
-                        <span className="text-xs">{job.company.stage}</span>
-                      </div>
+                      {job.company && (
+                        <div className="flex items-center gap-2 mt-1 text-muted-foreground">
+                          <Building2 className="h-4 w-4" />
+                          <span>{job.company.name}</span>
+                          {job.company.stage && (
+                            <>
+                              <span className="text-xs">•</span>
+                              <span className="text-xs">{job.company.stage}</span>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <Badge className={fitConfig.color} variant="outline">
-                      {fitConfig.icon} {fitConfig.label}
-                    </Badge>
+                    {fitConfig && (
+                      <Badge className={fitConfig.color} variant="outline">
+                        {fitConfig.icon} {fitConfig.label}
+                      </Badge>
+                    )}
                   </div>
 
                   {/* Fit Reasoning */}
-                  <div className="bg-muted/50 rounded-lg p-3 mb-4">
-                    <p className="text-sm text-muted-foreground">
-                      <span className="font-medium text-foreground">AI Analysis: </span>
-                      {job.fitReasoning}
-                    </p>
-                  </div>
+                  {job.fitReasoning && (
+                    <div className="bg-muted/50 rounded-lg p-3 mb-4">
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">AI Analysis: </span>
+                        {job.fitReasoning}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Details */}
                   <div className="flex flex-wrap gap-4 mb-4 text-sm">
-                    <div className="flex items-center gap-1 text-muted-foreground">
-                      <MapPin className="h-4 w-4" />
-                      {job.location}
-                    </div>
-                    <div className="flex items-center gap-1 text-muted-foreground">
-                      <Clock className="h-4 w-4" />
-                      {job.postedAt}
-                    </div>
-                    <div className="flex items-center gap-1 text-muted-foreground">
-                      <Briefcase className="h-4 w-4" />
-                      {job.source}
-                    </div>
+                    {job.location && (
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <MapPin className="h-4 w-4" />
+                        {job.location}
+                      </div>
+                    )}
+                    {job.postedAt && (
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <Clock className="h-4 w-4" />
+                        {formatDate(job.postedAt)}
+                      </div>
+                    )}
+                    {job.source && (
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <Briefcase className="h-4 w-4" />
+                        {job.source}
+                      </div>
+                    )}
                   </div>
 
                   {/* Skills */}
-                  <div className="mb-4">
-                    <p className="text-xs text-muted-foreground mb-2">Required Skills</p>
-                    <div className="flex flex-wrap gap-2">
-                      {job.requiredSkills.map((skill) => (
-                        <Badge
-                          key={skill}
-                          variant={job.matchedSkills.includes(skill) ? 'default' : 'secondary'}
-                          className="text-xs"
-                        >
-                          {job.matchedSkills.includes(skill) && '✓ '}
-                          {skill}
-                        </Badge>
-                      ))}
+                  {job.requiredSkills && job.requiredSkills.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-xs text-muted-foreground mb-2">Required Skills</p>
+                      <div className="flex flex-wrap gap-2">
+                        {job.requiredSkills.map((skill) => (
+                          <Badge
+                            key={skill}
+                            variant={matchedSkills.includes(skill) ? 'default' : 'secondary'}
+                            className="text-xs"
+                          >
+                            {matchedSkills.includes(skill) && '✓ '}
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Actions */}
                   <div className="flex items-center justify-between pt-4 border-t">
@@ -237,25 +301,29 @@ export default function JobsPage() {
                       <Button
                         size="sm"
                         onClick={() => handleShortlist(job.id)}
+                        disabled={job.status === 'shortlisted'}
                       >
                         <ThumbsUp className="mr-1 h-4 w-4" />
-                        Shortlist
+                        {job.status === 'shortlisted' ? 'Shortlisted' : 'Shortlist'}
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => handleReject(job.id)}
+                        disabled={job.status === 'rejected'}
                       >
                         <ThumbsDown className="mr-1 h-4 w-4" />
-                        Not Interested
+                        {job.status === 'rejected' ? 'Rejected' : 'Not Interested'}
                       </Button>
                     </div>
-                    <Button size="sm" variant="ghost" asChild>
-                      <a href={job.externalUrl} target="_blank" rel="noopener noreferrer">
-                        View Job
-                        <ExternalLink className="ml-1 h-4 w-4" />
-                      </a>
-                    </Button>
+                    {job.externalUrl && (
+                      <Button size="sm" variant="ghost" asChild>
+                        <a href={job.externalUrl} target="_blank" rel="noopener noreferrer">
+                          View Job
+                          <ExternalLink className="ml-1 h-4 w-4" />
+                        </a>
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

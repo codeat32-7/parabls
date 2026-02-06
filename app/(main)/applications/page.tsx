@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { 
   Star,
   Send,
@@ -14,76 +15,17 @@ import {
   Mail,
   Clock,
   ExternalLink,
-  MoreHorizontal
+  MoreHorizontal,
+  AlertCircle
 } from 'lucide-react';
-
-// Mock data
-const shortlistedJobs = [
-  {
-    id: '1',
-    title: 'Senior Software Engineer',
-    company: 'Stripe',
-    location: 'Remote (US)',
-    addedAt: '2 days ago',
-    fitScore: 'strong_fit',
-  },
-  {
-    id: '2',
-    title: 'Staff Engineer - Platform',
-    company: 'Razorpay',
-    location: 'Bangalore (Hybrid)',
-    addedAt: '5 days ago',
-    fitScore: 'good_fit',
-  },
-];
-
-const outreachJobs = [
-  {
-    id: '3',
-    title: 'Engineering Lead',
-    company: 'Freshworks',
-    location: 'Chennai',
-    contactName: 'Priya Sharma',
-    contactTitle: 'Engineering Manager',
-    status: 'sent',
-    sentAt: '1 day ago',
-  },
-  {
-    id: '4',
-    title: 'Senior Backend Engineer',
-    company: 'Zoho',
-    location: 'Chennai',
-    contactName: 'Raj Kumar',
-    contactTitle: 'Tech Lead',
-    status: 'replied',
-    sentAt: '1 week ago',
-  },
-];
-
-const rejectedJobs = [
-  {
-    id: '5',
-    title: 'Junior Developer',
-    company: 'TCS',
-    location: 'Multiple',
-    reason: 'experience_mismatch',
-    rejectedAt: '3 days ago',
-  },
-  {
-    id: '6',
-    title: 'Full Stack Developer',
-    company: 'Startup XYZ',
-    location: 'Delhi',
-    reason: 'company_risk',
-    rejectedAt: '1 week ago',
-  },
-];
+import { UserJob } from '@/types';
 
 const statusColors = {
   sent: 'bg-blue-100 text-blue-800',
   opened: 'bg-purple-100 text-purple-800',
   replied: 'bg-green-100 text-green-800',
   follow_up_due: 'bg-yellow-100 text-yellow-800',
+  outreach_sent: 'bg-blue-100 text-blue-800',
 };
 
 const rejectionReasonLabels: Record<string, string> = {
@@ -99,6 +41,66 @@ const rejectionReasonLabels: Record<string, string> = {
 
 export default function ApplicationsPage() {
   const [activeTab, setActiveTab] = useState('shortlisted');
+  const [applications, setApplications] = useState<UserJob[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadApplications();
+  }, []);
+
+  const loadApplications = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await fetch('/api/applications?status=all');
+      const result = await response.json();
+      
+      if (result.success) {
+        setApplications(result.data || []);
+      } else {
+        setError(result.error || 'Failed to load applications');
+      }
+    } catch (err) {
+      setError('Failed to load applications');
+      console.error('Error loading applications:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDate = (date: Date) => {
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return '1 day ago';
+    if (diffDays < 7) return `${diffDays} days ago`;
+    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+    return `${Math.floor(diffDays / 30)} months ago`;
+  };
+
+  const shortlistedJobs = applications.filter((app) => app.status === 'shortlisted');
+  const outreachJobs = applications.filter((app) => 
+    ['outreach_sent', 'replied', 'interviewing'].includes(app.status)
+  );
+  const rejectedJobs = applications.filter((app) => app.status === 'rejected');
+
+  if (error && !applications.length) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+            <h3 className="text-lg font-medium mb-2">Error loading applications</h3>
+            <p className="text-muted-foreground text-center mb-4">{error}</p>
+            <Button onClick={loadApplications}>Try Again</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -130,7 +132,16 @@ export default function ApplicationsPage() {
         {/* Shortlisted Tab */}
         <TabsContent value="shortlisted" className="mt-6">
           <div className="space-y-4">
-            {shortlistedJobs.length === 0 ? (
+            {loading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="p-4">
+                    <Skeleton className="h-6 w-48 mb-2" />
+                    <Skeleton className="h-4 w-full" />
+                  </CardContent>
+                </Card>
+              ))
+            ) : shortlistedJobs.length === 0 ? (
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-12">
                   <Star className="h-12 w-12 text-muted-foreground mb-4" />
@@ -138,46 +149,57 @@ export default function ApplicationsPage() {
                   <p className="text-muted-foreground text-center mb-4">
                     Jobs you like will appear here. Start by scanning for opportunities.
                   </p>
-                  <Button>Scan Jobs</Button>
+                  <Button onClick={() => window.location.href = '/jobs'}>Scan Jobs</Button>
                 </CardContent>
               </Card>
             ) : (
-              shortlistedJobs.map((job) => (
-                <Card key={job.id}>
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-medium">{job.title}</h3>
-                        <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Building2 className="h-3 w-3" />
-                            {job.company}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3" />
-                            {job.location}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            Added {job.addedAt}
-                          </span>
+              shortlistedJobs.map((app) => {
+                const job = app.job;
+                if (!job) return null;
+                
+                return (
+                  <Card key={app.id}>
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <h3 className="font-medium">{job.title}</h3>
+                          <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+                            {job.company && (
+                              <span className="flex items-center gap-1">
+                                <Building2 className="h-3 w-3" />
+                                {job.company.name}
+                              </span>
+                            )}
+                            {job.location && (
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3" />
+                                {job.location}
+                              </span>
+                            )}
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              Added {formatDate(app.createdAt)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button size="sm">
+                            <Mail className="mr-1 h-4 w-4" />
+                            Find Contact
+                          </Button>
+                          {job.externalUrl && (
+                            <Button size="sm" variant="ghost" asChild>
+                              <a href={job.externalUrl} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="h-4 w-4" />
+                              </a>
+                            </Button>
+                          )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button size="sm">
-                          <Mail className="mr-1 h-4 w-4" />
-                          Find Contact
-                        </Button>
-                        <Button size="sm" variant="ghost" asChild>
-                          <a href="#" target="_blank">
-                            <ExternalLink className="h-4 w-4" />
-                          </a>
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+                    </CardContent>
+                  </Card>
+                );
+              })
             )}
           </div>
         </TabsContent>
@@ -185,7 +207,16 @@ export default function ApplicationsPage() {
         {/* Outreach Tab */}
         <TabsContent value="outreach" className="mt-6">
           <div className="space-y-4">
-            {outreachJobs.length === 0 ? (
+            {loading ? (
+              Array.from({ length: 2 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="p-4">
+                    <Skeleton className="h-6 w-48 mb-2" />
+                    <Skeleton className="h-4 w-full" />
+                  </CardContent>
+                </Card>
+              ))
+            ) : outreachJobs.length === 0 ? (
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-12">
                   <Send className="h-12 w-12 text-muted-foreground mb-4" />
@@ -196,52 +227,62 @@ export default function ApplicationsPage() {
                 </CardContent>
               </Card>
             ) : (
-              outreachJobs.map((job) => (
-                <Card key={job.id}>
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
+              outreachJobs.map((app) => {
+                const job = app.job;
+                if (!job) return null;
+                
+                return (
+                  <Card key={app.id}>
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-medium">{job.title}</h3>
+                            <Badge className={statusColors[app.status as keyof typeof statusColors]}>
+                              {app.status === 'outreach_sent' && 'Sent'}
+                              {app.status === 'replied' && 'Replied!'}
+                              {app.status === 'interviewing' && 'Interviewing'}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+                            {job.company && (
+                              <span className="flex items-center gap-1">
+                                <Building2 className="h-3 w-3" />
+                                {job.company.name}
+                              </span>
+                            )}
+                            {job.location && (
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3" />
+                                {job.location}
+                              </span>
+                            )}
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              Sent {formatDate(app.updatedAt)}
+                            </span>
+                          </div>
+                        </div>
                         <div className="flex items-center gap-2">
-                          <h3 className="font-medium">{job.title}</h3>
-                          <Badge className={statusColors[job.status as keyof typeof statusColors]}>
-                            {job.status === 'sent' && 'Sent'}
-                            {job.status === 'replied' && 'Replied!'}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Building2 className="h-3 w-3" />
-                            {job.company}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Mail className="h-3 w-3" />
-                            {job.contactName} ({job.contactTitle})
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            Sent {job.sentAt}
-                          </span>
+                          {app.status === 'outreach_sent' && (
+                            <Button size="sm" variant="outline">
+                              Follow Up
+                            </Button>
+                          )}
+                          {app.status === 'replied' && (
+                            <Button size="sm">
+                              View Thread
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {job.status === 'sent' && (
-                          <Button size="sm" variant="outline">
-                            Follow Up
-                          </Button>
-                        )}
-                        {job.status === 'replied' && (
-                          <Button size="sm">
-                            View Thread
-                          </Button>
-                        )}
-                        <Button size="sm" variant="ghost">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+                    </CardContent>
+                  </Card>
+                );
+              })
             )}
           </div>
         </TabsContent>
@@ -249,7 +290,16 @@ export default function ApplicationsPage() {
         {/* Rejected Tab */}
         <TabsContent value="rejected" className="mt-6">
           <div className="space-y-4">
-            {rejectedJobs.length === 0 ? (
+            {loading ? (
+              Array.from({ length: 2 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="p-4">
+                    <Skeleton className="h-6 w-48 mb-2" />
+                    <Skeleton className="h-4 w-full" />
+                  </CardContent>
+                </Card>
+              ))
+            ) : rejectedJobs.length === 0 ? (
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-12">
                   <XCircle className="h-12 w-12 text-muted-foreground mb-4" />
@@ -260,35 +310,46 @@ export default function ApplicationsPage() {
                 </CardContent>
               </Card>
             ) : (
-              rejectedJobs.map((job) => (
-                <Card key={job.id} className="opacity-75">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-medium">{job.title}</h3>
-                        <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Building2 className="h-3 w-3" />
-                            {job.company}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3" />
-                            {job.location}
+              rejectedJobs.map((app) => {
+                const job = app.job;
+                if (!job) return null;
+                
+                return (
+                  <Card key={app.id} className="opacity-75">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <h3 className="font-medium">{job.title}</h3>
+                          <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+                            {job.company && (
+                              <span className="flex items-center gap-1">
+                                <Building2 className="h-3 w-3" />
+                                {job.company.name}
+                              </span>
+                            )}
+                            {job.location && (
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3" />
+                                {job.location}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {app.rejectionReason && (
+                            <Badge variant="outline">
+                              {rejectionReasonLabels[app.rejectionReason] || 'Other'}
+                            </Badge>
+                          )}
+                          <span className="text-xs text-muted-foreground">
+                            {formatDate(app.updatedAt)}
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline">
-                          {rejectionReasonLabels[job.reason]}
-                        </Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {job.rejectedAt}
-                        </span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+                    </CardContent>
+                  </Card>
+                );
+              })
             )}
           </div>
         </TabsContent>

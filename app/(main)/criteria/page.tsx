@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { 
   Briefcase, 
   MapPin, 
@@ -14,48 +15,107 @@ import {
   Plus,
   X,
   Save,
-  Sparkles
+  Sparkles,
+  AlertCircle
 } from 'lucide-react';
 import { WORK_MODE_OPTIONS, ROLE_LEVEL_OPTIONS, TIME_WINDOW_OPTIONS } from '@/lib/constants';
-import { SECTORS } from '@/types';
+import { SECTORS, ScanCriteria } from '@/types';
+
+const defaultCriteria: Partial<ScanCriteria> = {
+  targetTitles: [],
+  includeKeywords: [],
+  excludeKeywords: [],
+  roleLevels: [],
+  timeWindowDays: 30,
+  locations: [],
+  workModes: [],
+  industries: [],
+};
 
 export default function CriteriaPage() {
-  const [criteria, setCriteria] = useState({
-    targetTitles: ['Senior Software Engineer', 'Staff Engineer'],
-    includeKeywords: ['Python', 'TypeScript', 'React'],
-    excludeKeywords: ['PHP', 'WordPress'],
-    roleLevels: ['ic', 'lead'],
-    timeWindowDays: 30,
-    locations: ['Remote', 'Bangalore', 'Chennai'],
-    workModes: ['remote', 'hybrid'],
-    industries: ['Fintech', 'SaaS', 'DevTools'],
-  });
+  const [criteria, setCriteria] = useState<Partial<ScanCriteria>>(defaultCriteria);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState('');
   const [newKeyword, setNewKeyword] = useState('');
   const [newLocation, setNewLocation] = useState('');
 
-  const addItem = (field: keyof typeof criteria, value: string) => {
-    if (value.trim() && Array.isArray(criteria[field])) {
+  useEffect(() => {
+    loadCriteria();
+  }, []);
+
+  const loadCriteria = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await fetch('/api/criteria');
+      const result = await response.json();
+      
+      if (result.success) {
+        if (result.data) {
+          setCriteria(result.data);
+        } else {
+          setCriteria(defaultCriteria);
+        }
+      } else {
+        setError(result.error || 'Failed to load criteria');
+      }
+    } catch (err) {
+      setError('Failed to load criteria');
+      console.error('Error loading criteria:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      setError(null);
+      const response = await fetch('/api/criteria', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(criteria),
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        setCriteria(result.data);
+        // Show success message (you could add a toast here)
+      } else {
+        setError(result.error || 'Failed to save criteria');
+      }
+    } catch (err) {
+      setError('Failed to save criteria');
+      console.error('Error saving criteria:', err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addItem = (field: keyof ScanCriteria, value: string) => {
+    if (value.trim()) {
+      const current = criteria[field] as string[] || [];
       setCriteria({
         ...criteria,
-        [field]: [...(criteria[field] as string[]), value.trim()],
+        [field]: [...current, value.trim()],
       });
     }
   };
 
-  const removeItem = (field: keyof typeof criteria, index: number) => {
-    if (Array.isArray(criteria[field])) {
-      setCriteria({
-        ...criteria,
-        [field]: (criteria[field] as string[]).filter((_, i) => i !== index),
-      });
-    }
+  const removeItem = (field: keyof ScanCriteria, index: number) => {
+    const current = criteria[field] as string[] || [];
+    setCriteria({
+      ...criteria,
+      [field]: current.filter((_, i) => i !== index),
+    });
   };
 
-  const toggleArrayItem = (field: keyof typeof criteria, value: string) => {
-    const arr = criteria[field];
-    if (!Array.isArray(arr)) return;
+  const toggleArrayItem = (field: keyof ScanCriteria, value: string) => {
+    const arr = (criteria[field] as string[]) || [];
     if (arr.includes(value)) {
       setCriteria({
         ...criteria,
@@ -68,6 +128,39 @@ export default function CriteriaPage() {
       });
     }
   };
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl space-y-6">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-4 w-64 mt-2" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-20 w-full" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (error && !criteria.targetTitles) {
+    return (
+      <div className="max-w-4xl space-y-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+            <h3 className="text-lg font-medium mb-2">Error loading criteria</h3>
+            <p className="text-muted-foreground text-center mb-4">{error}</p>
+            <Button onClick={loadCriteria}>Try Again</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -107,7 +200,7 @@ export default function CriteriaPage() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {criteria.targetTitles.map((title, index) => (
+              {(criteria.targetTitles || []).map((title, index) => (
                 <Badge key={index} variant="secondary" className="gap-1">
                   {title}
                   <button onClick={() => removeItem('targetTitles', index)}>
@@ -146,7 +239,7 @@ export default function CriteriaPage() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {criteria.includeKeywords.map((keyword, index) => (
+              {(criteria.includeKeywords || []).map((keyword, index) => (
                 <Badge key={index} variant="default" className="gap-1 bg-green-100 text-green-800 hover:bg-green-200">
                   + {keyword}
                   <button onClick={() => removeItem('includeKeywords', index)}>
@@ -161,7 +254,7 @@ export default function CriteriaPage() {
           <div>
             <label className="text-sm font-medium mb-2 block">Exclude Keywords</label>
             <div className="flex flex-wrap gap-2">
-              {criteria.excludeKeywords.map((keyword, index) => (
+              {(criteria.excludeKeywords || []).map((keyword, index) => (
                 <Badge key={index} variant="destructive" className="gap-1">
                   - {keyword}
                   <button onClick={() => removeItem('excludeKeywords', index)}>
@@ -178,17 +271,20 @@ export default function CriteriaPage() {
           <div>
             <label className="text-sm font-medium mb-2 block">Role Level</label>
             <div className="flex flex-wrap gap-2">
-              {ROLE_LEVEL_OPTIONS.map((option) => (
-                <Badge
-                  key={option.value}
-                  variant={criteria.roleLevels.includes(option.value) ? 'default' : 'outline'}
-                  className="cursor-pointer"
-                  onClick={() => toggleArrayItem('roleLevels', option.value)}
-                >
-                  {criteria.roleLevels.includes(option.value) && '✓ '}
-                  {option.label}
-                </Badge>
-              ))}
+              {ROLE_LEVEL_OPTIONS.map((option) => {
+                const roleLevels = criteria.roleLevels || [];
+                return (
+                  <Badge
+                    key={option.value}
+                    variant={roleLevels.includes(option.value as any) ? 'default' : 'outline'}
+                    className="cursor-pointer"
+                    onClick={() => toggleArrayItem('roleLevels', option.value)}
+                  >
+                    {roleLevels.includes(option.value as any) && '✓ '}
+                    {option.label}
+                  </Badge>
+                );
+              })}
             </div>
           </div>
         </CardContent>
@@ -256,7 +352,7 @@ export default function CriteriaPage() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {criteria.locations.map((location, index) => (
+              {(criteria.locations || []).map((location, index) => (
                 <Badge key={index} variant="secondary" className="gap-1">
                   {location}
                   <button onClick={() => removeItem('locations', index)}>
@@ -273,17 +369,20 @@ export default function CriteriaPage() {
           <div>
             <label className="text-sm font-medium mb-2 block">Work Mode</label>
             <div className="flex flex-wrap gap-2">
-              {WORK_MODE_OPTIONS.map((option) => (
-                <Badge
-                  key={option.value}
-                  variant={criteria.workModes.includes(option.value) ? 'default' : 'outline'}
-                  className="cursor-pointer"
-                  onClick={() => toggleArrayItem('workModes', option.value)}
-                >
-                  {criteria.workModes.includes(option.value) && '✓ '}
-                  {option.label}
-                </Badge>
-              ))}
+              {WORK_MODE_OPTIONS.map((option) => {
+                const workModes = criteria.workModes || [];
+                return (
+                  <Badge
+                    key={option.value}
+                    variant={workModes.includes(option.value as any) ? 'default' : 'outline'}
+                    className="cursor-pointer"
+                    onClick={() => toggleArrayItem('workModes', option.value)}
+                  >
+                    {workModes.includes(option.value as any) && '✓ '}
+                    {option.label}
+                  </Badge>
+                );
+              })}
             </div>
           </div>
         </CardContent>
@@ -300,30 +399,39 @@ export default function CriteriaPage() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2">
-            {SECTORS.slice(0, 12).map((sector) => (
-              <Badge
-                key={sector}
-                variant={criteria.industries.includes(sector) ? 'default' : 'outline'}
-                className="cursor-pointer"
-                onClick={() => toggleArrayItem('industries', sector)}
-              >
-                {criteria.industries.includes(sector) && '✓ '}
-                {sector}
-              </Badge>
-            ))}
+            {SECTORS.slice(0, 12).map((sector) => {
+              const industries = criteria.industries || [];
+              return (
+                <Badge
+                  key={sector}
+                  variant={industries.includes(sector) ? 'default' : 'outline'}
+                  className="cursor-pointer"
+                  onClick={() => toggleArrayItem('industries', sector)}
+                >
+                  {industries.includes(sector) && '✓ '}
+                  {sector}
+                </Badge>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
 
       {/* Save Button */}
       <div className="flex justify-end gap-3">
-        <Button variant="outline">
+        {error && (
+          <div className="flex items-center gap-2 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4" />
+            {error}
+          </div>
+        )}
+        <Button variant="outline" disabled={saving}>
           <Sparkles className="mr-2 h-4 w-4" />
           AI Suggestions
         </Button>
-        <Button>
+        <Button onClick={handleSave} disabled={saving}>
           <Save className="mr-2 h-4 w-4" />
-          Save Criteria
+          {saving ? 'Saving...' : 'Save Criteria'}
         </Button>
       </div>
     </div>
