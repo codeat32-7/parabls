@@ -237,6 +237,8 @@
 - [ ] **Adaptive onboarding and scan-time questions**
   - Let the AI decide “enough for now”: if the user is terse (one-word answers) or slow/minimal, allow early push to platform with just name, email, company, role (new `suggestEarlyAccess`-style flag from AI).
   - When the user tries to run a job scan, if criteria are missing, show a short “quick questions” step (target roles, daily work, years), save to `scan_criteria`, then run the scan—instead of blocking everything in onboarding.
+- [ ] **Onboarding chat latency**
+  - Currently using Gemini 2.5 Flash Lite and a 768-token cap for faster replies. For better perceived latency: add streaming so the user sees the reply as it's generated, or surface a typing indicator while waiting.
 
 ---
 

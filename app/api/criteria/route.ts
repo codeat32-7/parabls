@@ -4,7 +4,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getScanCriteria, updateScanCriteria } from '@/lib/db/supabase';
+import { getScanCriteria, updateScanCriteria, getProfile, buildScanCriteriaFromProfile } from '@/lib/db/supabase';
 import { ScanCriteria } from '@/types';
 
 export async function GET(request: NextRequest) {
@@ -16,7 +16,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const criteria = await getScanCriteria(user.id);
+    let criteria = await getScanCriteria(user.id);
+    const profile = await getProfile(user.id);
+
+    // If no criteria or criteria empty but profile has onboarding data, sync from profile (e.g. existing users)
+    const criteriaEmpty = !criteria || !(criteria.targetTitles?.length);
+    const profileHasData = profile?.targetRoles?.length;
+    if (profile && (criteriaEmpty && profileHasData)) {
+      await updateScanCriteria(buildScanCriteriaFromProfile(profile));
+      criteria = await getScanCriteria(user.id);
+    }
 
     if (!criteria) {
       return NextResponse.json({ success: true, data: null });

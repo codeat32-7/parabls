@@ -118,7 +118,7 @@ class GeminiClient {
       },
       generationConfig: {
         temperature: 0.7,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 768, // Keep responses concise for lower latency; increase if replies get cut off
       },
     };
 

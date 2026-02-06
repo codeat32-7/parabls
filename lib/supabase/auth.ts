@@ -193,20 +193,27 @@ async function createScanCriteriaFromGuestSession(
   supabase: ReturnType<typeof createAdminClient>
 ): Promise<Error | null> {
   const targetRoles = (guestSessionData.targetRoles as string[]) || [];
-  const locationPrefs = guestSessionData.locationPrefs as { locations?: string[] } | undefined;
+  const skills = (guestSessionData.skills as string[]) || [];
+  const locationPrefs = guestSessionData.locationPrefs as {
+    locations?: string[];
+    remotePreferred?: boolean;
+  } | undefined;
   const locations = Array.isArray(locationPrefs?.locations) ? locationPrefs.locations : [];
-  const workModePrefs = (guestSessionData.workModePrefs as string[]) || [];
+  let workModes = (guestSessionData.workModePrefs as string[]) || [];
+  if (workModes.length === 0 && locationPrefs?.remotePreferred === true) {
+    workModes = ['remote'];
+  }
   const industryPrefs = (guestSessionData.industryPrefs as string[]) || [];
 
   const { error } = await supabase.from('scan_criteria').insert({
     user_id: userId,
     target_titles: targetRoles.length > 0 ? targetRoles : [],
-    include_keywords: [],
+    include_keywords: skills.length > 0 ? skills : [],
     exclude_keywords: [],
     role_levels: [],
     time_window_days: 30,
     locations,
-    work_modes: workModePrefs.length > 0 ? workModePrefs : [],
+    work_modes: workModes.length > 0 ? workModes : [],
     industries: industryPrefs.length > 0 ? industryPrefs : [],
     domains: [],
     compensation_min: null,

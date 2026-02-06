@@ -190,6 +190,23 @@ export async function updateScanCriteria(
   return getScanCriteria(user.id) as Promise<ScanCriteria>;
 }
 
+/** Build partial scan criteria from profile (for seeding or syncing from onboarding data). */
+export function buildScanCriteriaFromProfile(profile: UserProfile): Partial<ScanCriteria> {
+  const workModes =
+    profile.workModePrefs?.length > 0
+      ? profile.workModePrefs
+      : profile.locationPrefs?.remotePreferred
+        ? (['remote'] as const)
+        : [];
+  return {
+    targetTitles: profile.targetRoles?.length ? profile.targetRoles : [],
+    includeKeywords: profile.skills?.length ? profile.skills : [],
+    locations: profile.locationPrefs?.locations ?? [],
+    workModes,
+    industries: profile.industryPrefs ?? [],
+  };
+}
+
 // ============================================
 // Company Operations
 // ============================================
