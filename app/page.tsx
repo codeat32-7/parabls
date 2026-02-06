@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Compass } from 'lucide-react';
+import { Compass, Loader2 } from 'lucide-react';
 import { ChatInterface } from '@/components/chat/chat-interface';
 import { ChatMessage } from '@/types';
 import {
@@ -65,6 +65,7 @@ export default function HomePage() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [extractedData, setExtractedData] = useState<Record<string, unknown>>({});
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
+  const [isRedirectingToPlatform, setIsRedirectingToPlatform] = useState(false);
 
   // Initialize session
   useEffect(() => {
@@ -181,8 +182,9 @@ export default function HomePage() {
       saveGuestSessionLocal(sessionData);
       await saveGuestSessionRemote(sessionId, finalMessages, updatedExtractedData);
 
-      // Cost control: cap onboarding length — redirect once we hit max messages
+      // Cost control: cap onboarding length — show loading then redirect
       if (finalMessages.length >= MAX_ONBOARDING_MESSAGES) {
+        setIsRedirectingToPlatform(true);
         setTimeout(() => {
           router.push('/jobs');
           router.refresh();
@@ -194,14 +196,13 @@ export default function HomePage() {
         setIsCreatingAccount(true);
         // Create account in background, continue conversation
         handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then(() => {
-          // After account creation, check if we have mandatory search data
-          // If yes, redirect to jobs; if no, continue conversation
+          // After account creation, if we have mandatory search data show loading and redirect
           if (hasMandatorySearchData(updatedExtractedData)) {
-            // Small delay to let user see the AI's response
+            setIsRedirectingToPlatform(true);
             setTimeout(() => {
               router.push('/jobs');
               router.refresh();
-            }, 2000);
+            }, 1200);
           }
         });
       }
@@ -297,7 +298,16 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted/20 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted/20 flex flex-col relative">
+      {/* Full-screen loading when redirecting to platform */}
+      {isRedirectingToPlatform && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
+          <p className="text-lg font-medium text-foreground">Setting up your account...</p>
+          <p className="text-sm text-muted-foreground">Taking you to your dashboard</p>
+        </div>
+      )}
+
       {/* Minimal Header */}
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container flex h-16 items-center justify-between">
