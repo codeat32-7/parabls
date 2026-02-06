@@ -168,5 +168,100 @@ export async function createProfileFromGuestSession(
     }
   }
 
+  // Seed scan_criteria from onboarding (AI-first: criteria pre-filled from conversation)
+  const criteriaError = await createScanCriteriaFromGuestSession(userId, guestSessionData, supabase);
+  if (criteriaError) {
+    console.error('Scan criteria seed error (non-fatal):', criteriaError);
+  }
+
+  // Seed resume from onboarding (AI-first: resume pre-filled from conversation)
+  const resumeError = await createResumeFromGuestSession(userId, guestSessionData, supabase);
+  if (resumeError) {
+    console.error('Resume seed error (non-fatal):', resumeError);
+  }
+
   return data;
+}
+
+// ============================================
+// Seed scan_criteria from guest session (onboarding → criteria)
+// ============================================
+
+async function createScanCriteriaFromGuestSession(
+  userId: string,
+  guestSessionData: Record<string, unknown>,
+  supabase: ReturnType<typeof createAdminClient>
+): Promise<Error | null> {
+  const targetRoles = (guestSessionData.targetRoles as string[]) || [];
+  const locationPrefs = guestSessionData.locationPrefs as { locations?: string[] } | undefined;
+  const locations = Array.isArray(locationPrefs?.locations) ? locationPrefs.locations : [];
+  const workModePrefs = (guestSessionData.workModePrefs as string[]) || [];
+  const industryPrefs = (guestSessionData.industryPrefs as string[]) || [];
+
+  const { error } = await supabase.from('scan_criteria').insert({
+    user_id: userId,
+    target_titles: targetRoles.length > 0 ? targetRoles : [],
+    include_keywords: [],
+    exclude_keywords: [],
+    role_levels: [],
+    time_window_days: 30,
+    locations,
+    work_modes: workModePrefs.length > 0 ? workModePrefs : [],
+    industries: industryPrefs.length > 0 ? industryPrefs : [],
+    domains: [],
+    compensation_min: null,
+    compensation_max: null,
+  });
+
+  return error ? new Error(error.message) : null;
+}
+
+// ============================================
+// Seed resume from guest session (onboarding → resume)
+// ============================================
+
+async function createResumeFromGuestSession(
+  userId: string,
+  guestSessionData: Record<string, unknown>,
+  supabase: ReturnType<typeof createAdminClient>
+): Promise<Error | null> {
+  const currentCompany = (guestSessionData.currentCompany as string) || '';
+  const currentRole = (guestSessionData.currentRole as string) || '';
+  const dailyWork = (guestSessionData.dailyWork as string) || null;
+  const skills = (guestSessionData.skills as string[]) || [];
+  const yearsExperience = guestSessionData.yearsExperience as number | null;
+
+  const summary =
+    [currentRole, currentCompany, dailyWork].filter(Boolean).join('. ') ||
+    'Profile generated from onboarding conversation.';
+
+  const experienceEntry = {
+    id: `onboarding-${userId.slice(0, 8)}`,
+    company: currentCompany || 'Current company',
+    title: currentRole || 'Current role',
+    location: null as string | null,
+    startDate: 'Prior',
+    endDate: 'Present',
+    current: true,
+    bullets: dailyWork ? [dailyWork] : yearsExperience != null ? [`${yearsExperience} years of experience.`] : [],
+  };
+
+  const skillsSection = {
+    technical: skills,
+    tools: [] as string[],
+    soft: [] as string[],
+    languages: [] as string[],
+  };
+
+  const { error } = await supabase.from('resumes').insert({
+    user_id: userId,
+    summary,
+    experience: [experienceEntry],
+    education: [],
+    skills_section: skillsSection,
+    projects: [],
+    certifications: [],
+  });
+
+  return error ? new Error(error.message) : null;
 }
