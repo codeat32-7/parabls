@@ -223,32 +223,40 @@ export default function HomePage() {
       // Clear guest session
       clearGuestSession();
 
-      // Sign in and redirect
+      // Sign in with auto-generated password and redirect
       try {
         const supabase = createClient();
-        const { error: signInError } = await supabase.auth.signInWithPassword({ 
-          email, 
-          password 
-        });
+        const temporaryPassword = data.data?.temporaryPassword;
         
-        if (signInError) {
-          console.error('Sign in error:', signInError);
-          // Account was created, but sign-in failed - redirect anyway, user can sign in manually
-          router.push('/');
-          return;
+        if (temporaryPassword) {
+          const { error: signInError } = await supabase.auth.signInWithPassword({ 
+            email, 
+            password: temporaryPassword 
+          });
+          
+          if (signInError) {
+            console.error('Sign in error:', signInError);
+            // Account was created, redirect to login page
+            router.push('/login?email=' + encodeURIComponent(email));
+            return;
+          }
+          
+          // Successfully signed in - store creation time for verification reminder
+          if (data.data?.user?.id) {
+            localStorage.setItem(`user_created_at_${data.data.user.id}`, new Date().toISOString());
+          }
+          
+          // Redirect to jobs
+          router.push('/jobs');
+          router.refresh();
+        } else {
+          // No password returned, redirect to login
+          router.push('/login?email=' + encodeURIComponent(email));
         }
-        
-        // Successfully signed in - redirect to jobs
-        // Store user creation time for verification reminder
-        if (data.data?.user?.id) {
-          localStorage.setItem(`user_created_at_${data.data.user.id}`, new Date().toISOString());
-        }
-        router.push('/jobs');
-        router.refresh();
       } catch (signInErr) {
         console.error('Sign in error:', signInErr);
-        // Account was created, redirect to home where user can sign in
-        router.push('/');
+        // Account was created, redirect to login page
+        router.push('/login?email=' + encodeURIComponent(email));
       }
     } catch (error) {
       console.error('Account creation error:', error);
