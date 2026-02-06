@@ -192,11 +192,11 @@ export async function updateScanCriteria(
 
 /** Build partial scan criteria from profile (for seeding or syncing from onboarding data). */
 export function buildScanCriteriaFromProfile(profile: UserProfile): Partial<ScanCriteria> {
-  const workModes =
+  const workModes: typeof profile.workModePrefs =
     profile.workModePrefs?.length > 0
       ? profile.workModePrefs
       : profile.locationPrefs?.remotePreferred
-        ? (['remote'] as const)
+        ? ['remote']
         : [];
   return {
     targetTitles: profile.targetRoles?.length ? profile.targetRoles : [],
