@@ -12,7 +12,19 @@ import {
 } from '@/types';
 
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+
+/** Allowed model IDs for chat (user-selectable). */
+export const ALLOWED_CHAT_MODELS = [
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
+  { id: 'gemini-3-pro-preview', label: 'Gemini 3 Pro' },
+] as const;
+export type AllowedChatModelId = (typeof ALLOWED_CHAT_MODELS)[number]['id'];
+
+function resolveModel(override?: string | null): string {
+  if (override && ALLOWED_CHAT_MODELS.some((m) => m.id === override)) return override;
+  return DEFAULT_MODEL;
+}
 
 interface GeminiMessage {
   role: 'user' | 'model';
@@ -50,9 +62,10 @@ class GeminiClient {
     }
   }
 
-  private async makeRequest(request: GeminiRequest): Promise<string> {
+  private async makeRequest(request: GeminiRequest, modelOverride?: string | null): Promise<string> {
+    const model = resolveModel(modelOverride);
     const response = await fetch(
-      `${GEMINI_API_URL}/${MODEL}:generateContent?key=${this.apiKey}`,
+      `${GEMINI_API_URL}/${model}:generateContent?key=${this.apiKey}`,
       {
         method: 'POST',
         headers: {
@@ -90,7 +103,8 @@ class GeminiClient {
 
   async chat(
     messages: { role: 'user' | 'assistant'; content: string }[],
-    systemPrompt: string
+    systemPrompt: string,
+    modelOverride?: string | null
   ): Promise<ChatCompletionResponse> {
     const geminiMessages: GeminiMessage[] = messages.map((msg) => ({
       role: msg.role === 'assistant' ? 'model' : 'user',
@@ -108,7 +122,7 @@ class GeminiClient {
       },
     };
 
-    const responseText = await this.makeRequest(request);
+    const responseText = await this.makeRequest(request, modelOverride);
     return this.parseChatResponse(responseText);
   }
 

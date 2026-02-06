@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { gemini } from '@/lib/ai/gemini';
+import { gemini, ALLOWED_CHAT_MODELS } from '@/lib/ai/gemini';
 import { ONBOARDING_SYSTEM_PROMPT } from '@/lib/ai/prompts';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { messages } = body;
+    const { messages, model: modelOverride } = body;
 
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json(
@@ -21,7 +21,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT);
+    const model =
+      modelOverride && ALLOWED_CHAT_MODELS.some((m) => m.id === modelOverride)
+        ? modelOverride
+        : undefined;
+    const response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT, model);
 
     // Never send raw JSON or markdown code blocks to the client
     let message = response.message ?? '';

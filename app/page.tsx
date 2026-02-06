@@ -17,6 +17,9 @@ import {
   hasMandatorySearchData,
 } from '@/lib/guest-session';
 import { createClient } from '@/lib/supabase/client';
+import { ALLOWED_CHAT_MODELS } from '@/lib/ai/gemini';
+
+const CHAT_MODEL_STORAGE_KEY = 'scoutone_chat_model';
 
 /** Max conversation length to control onboarding cost (user + assistant messages). ~12 exchanges. */
 const MAX_ONBOARDING_MESSAGES = 24;
@@ -66,6 +69,13 @@ export default function HomePage() {
   const [extractedData, setExtractedData] = useState<Record<string, unknown>>({});
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [isRedirectingToPlatform, setIsRedirectingToPlatform] = useState(false);
+  const [chatModel, setChatModel] = useState<string>(ALLOWED_CHAT_MODELS[0].id);
+
+  // Sync chat model from localStorage (avoids hydration mismatch)
+  useEffect(() => {
+    const stored = localStorage.getItem(CHAT_MODEL_STORAGE_KEY);
+    if (stored && ALLOWED_CHAT_MODELS.some((m) => m.id === stored)) setChatModel(stored);
+  }, []);
 
   // Initialize session
   useEffect(() => {
@@ -137,7 +147,7 @@ export default function HomePage() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMessages }),
+        body: JSON.stringify({ messages: apiMessages, model: chatModel }),
       });
 
       let result: { success: boolean; error?: string; data?: { message?: string; extracted?: Record<string, unknown>; readyForAccount?: boolean; suggestions?: { targetRoles?: string[]; dailyWork?: string } } };
@@ -318,6 +328,27 @@ export default function HomePage() {
             <span className="text-lg font-semibold">ScoutOne</span>
           </div>
           <div className="flex items-center gap-3">
+            <label htmlFor="chat-model" className="text-sm text-muted-foreground sr-only">
+              AI model
+            </label>
+            <select
+              id="chat-model"
+              value={chatModel}
+              onChange={(e) => {
+                const id = e.target.value;
+                if (ALLOWED_CHAT_MODELS.some((m) => m.id === id)) {
+                  setChatModel(id);
+                  localStorage.setItem(CHAT_MODEL_STORAGE_KEY, id);
+                }
+              }}
+              className="text-sm rounded-md border border-input bg-background px-2 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              {ALLOWED_CHAT_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={handleStartNewConversation}
