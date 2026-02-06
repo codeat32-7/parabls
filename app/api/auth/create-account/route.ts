@@ -26,8 +26,15 @@ export async function POST(request: NextRequest) {
     const { user, error: signUpError } = await signUp(email, password, fullName);
 
     if (signUpError) {
+      const msg =
+        typeof signUpError === 'object' && signUpError !== null
+          ? (signUpError as { message?: string; error_description?: string; msg?: string }).message ||
+            (signUpError as { error_description?: string }).error_description ||
+            (signUpError as { msg?: string }).msg ||
+            'Sign up failed'
+          : String(signUpError);
       return NextResponse.json(
-        { success: false, error: signUpError.message },
+        { success: false, error: msg },
         { status: 400 }
       );
     }
@@ -66,8 +73,18 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Create account error:', error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'object' && error !== null && 'message' in error
+          ? String((error as { message: unknown }).message)
+          : 'Internal server error';
+    const safeMessage =
+      message.includes('SUPABASE_SERVICE_ROLE_KEY') || message.includes('required for admin')
+        ? 'Server configuration error. Add SUPABASE_SERVICE_ROLE_KEY in Vercel (Project Settings → API → service_role).'
+        : message;
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      { success: false, error: safeMessage },
       { status: 500 }
     );
   }

@@ -4,6 +4,7 @@
 
 import { createClient } from './server';
 import { createClient as createBrowserClient } from './client';
+import { createAdminClient } from './admin';
 
 // ============================================
 // Server-side: Get current user
@@ -115,7 +116,7 @@ export async function createProfileFromGuestSession(
   userId: string,
   guestSessionData: Record<string, unknown>
 ) {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const profileData = {
     id: userId,
@@ -149,12 +150,22 @@ export async function createProfileFromGuestSession(
     throw error;
   }
 
-  // Also save conversation if exists
-  if (guestSessionData.conversation) {
-    await supabase.from('conversations').insert({
-      user_id: userId,
-      messages: guestSessionData.conversation as unknown[],
+  // Save conversation if present (non-fatal; profile is already created)
+  if (guestSessionData.conversation && Array.isArray(guestSessionData.conversation)) {
+    const messages = (guestSessionData.conversation as unknown[]).map((m: unknown) => {
+      const msg = m as Record<string, unknown>;
+      return {
+        ...msg,
+        timestamp: msg.timestamp instanceof Date ? msg.timestamp.toISOString() : msg.timestamp,
+      };
     });
+    const { error: convError } = await supabase.from('conversations').insert({
+      user_id: userId,
+      messages,
+    });
+    if (convError) {
+      console.error('Conversation save error (non-fatal):', convError);
+    }
   }
 
   return data;
