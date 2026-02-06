@@ -4,7 +4,8 @@ import { getGuestSession, deleteGuestSession } from '@/lib/db/supabase';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Support both SUPABASE_SERVICE_ROLE_KEY and SUPABASE_SECRET_KEY (Vercel integration uses the latter)
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error:
-            'Supabase Service Role Key is required for account creation. In Vercel: Settings → Environment Variables → add SUPABASE_SERVICE_ROLE_KEY (from Supabase Settings → API → service_role secret).',
+            'Supabase Service Role Key is required for account creation. In Vercel: Settings → Environment Variables → add SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY (from Supabase Settings → API → service_role secret). If using Vercel-Supabase integration, SUPABASE_SECRET_KEY should already be synced.',
         },
         { status: 503 }
       );
