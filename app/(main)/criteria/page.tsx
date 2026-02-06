@@ -18,8 +18,8 @@ import {
   Sparkles,
   AlertCircle
 } from 'lucide-react';
-import { WORK_MODE_OPTIONS, ROLE_LEVEL_OPTIONS, TIME_WINDOW_OPTIONS } from '@/lib/constants';
-import { SECTORS, ScanCriteria } from '@/types';
+import { WORK_MODE_OPTIONS, TIME_WINDOW_OPTIONS } from '@/lib/constants';
+import { ScanCriteria } from '@/types';
 
 const defaultCriteria: Partial<ScanCriteria> = {
   targetTitles: [],
@@ -42,6 +42,8 @@ export default function CriteriaPage() {
   const [newKeyword, setNewKeyword] = useState('');
   const [newExcludeKeyword, setNewExcludeKeyword] = useState('');
   const [newLocation, setNewLocation] = useState('');
+  const [newIndustry, setNewIndustry] = useState('');
+  const [newRoleLevel, setNewRoleLevel] = useState('');
 
   useEffect(() => {
     loadCriteria();
@@ -165,6 +167,9 @@ export default function CriteriaPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
+      <p className="text-muted-foreground text-sm">
+        Criteria from our conversation—what we understood about your job search. Edit or add below as needed.
+      </p>
       {/* Role Targets */}
       <Card>
         <CardHeader>
@@ -290,24 +295,40 @@ export default function CriteriaPage() {
 
           <Separator />
 
-          {/* Role Level */}
+          {/* Role Level — from conversation + free add */}
           <div>
             <label className="text-sm font-medium mb-2 block">Role Level</label>
+            <div className="flex gap-2 mb-2">
+              <Input
+                placeholder="Add role level (e.g. IC, Tech Lead, Manager)..."
+                value={newRoleLevel}
+                onChange={(e) => setNewRoleLevel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    addItem('roleLevels', newRoleLevel);
+                    setNewRoleLevel('');
+                  }
+                }}
+              />
+              <Button
+                size="icon"
+                onClick={() => {
+                  addItem('roleLevels', newRoleLevel);
+                  setNewRoleLevel('');
+                }}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
             <div className="flex flex-wrap gap-2">
-              {ROLE_LEVEL_OPTIONS.map((option) => {
-                const roleLevels = criteria.roleLevels || [];
-                return (
-                  <Badge
-                    key={option.value}
-                    variant={roleLevels.includes(option.value as any) ? 'default' : 'outline'}
-                    className="cursor-pointer"
-                    onClick={() => toggleArrayItem('roleLevels', option.value)}
-                  >
-                    {roleLevels.includes(option.value as any) && '✓ '}
-                    {option.label}
-                  </Badge>
-                );
-              })}
+              {(criteria.roleLevels || []).map((level, index) => (
+                <Badge key={index} variant="secondary" className="gap-1">
+                  {level}
+                  <button onClick={() => removeItem('roleLevels', index)}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
             </div>
           </div>
         </CardContent>
@@ -411,31 +432,47 @@ export default function CriteriaPage() {
         </CardContent>
       </Card>
 
-      {/* Industry & Domain */}
+      {/* Industry & Domain — from conversation + free add (no fixed list) */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" />
             <CardTitle>Industry & Domain</CardTitle>
           </div>
-          <CardDescription>What sectors interest you?</CardDescription>
+          <CardDescription>Sectors from our conversation; add or edit as you like.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <div className="flex gap-2 mb-2">
+            <Input
+              placeholder="Add sector or industry (e.g. Proptech, FM, SaaS)..."
+              value={newIndustry}
+              onChange={(e) => setNewIndustry(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  addItem('industries', newIndustry);
+                  setNewIndustry('');
+                }
+              }}
+            />
+            <Button
+              size="icon"
+              onClick={() => {
+                addItem('industries', newIndustry);
+                setNewIndustry('');
+              }}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
           <div className="flex flex-wrap gap-2">
-            {SECTORS.slice(0, 12).map((sector) => {
-              const industries = criteria.industries || [];
-              return (
-                <Badge
-                  key={sector}
-                  variant={industries.includes(sector) ? 'default' : 'outline'}
-                  className="cursor-pointer"
-                  onClick={() => toggleArrayItem('industries', sector)}
-                >
-                  {industries.includes(sector) && '✓ '}
-                  {sector}
-                </Badge>
-              );
-            })}
+            {(criteria.industries || []).map((industry, index) => (
+              <Badge key={index} variant="secondary" className="gap-1">
+                {industry}
+                <button onClick={() => removeItem('industries', index)}>
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            ))}
           </div>
         </CardContent>
       </Card>

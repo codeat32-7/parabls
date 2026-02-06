@@ -19,30 +19,30 @@ export async function GET(request: NextRequest) {
     let criteria = await getScanCriteria(user.id);
     const profile = await getProfile(user.id);
 
-    // Sync from profile so existing accounts see conversation data (not only new signups)
-    const profileHasData = profile?.targetRoles?.length;
-    const noCriteria = !criteria;
-    const criteriaEmpty = !criteria?.targetTitles?.length;
-    // Old seed had empty include_keywords; if profile has skills, treat as stale and overwrite from profile
-    const looksLikeOldSeed =
-      criteria &&
-      !(criteria.includeKeywords?.length) &&
-      (profile?.skills?.length || profile?.targetRoles?.length);
-    if (profile && profileHasData && (noCriteria || criteriaEmpty || looksLikeOldSeed)) {
+    // Always top-up criteria from profile when profile has data and criteria is missing it (existing + new accounts)
+    if (profile) {
       const fromProfile = buildScanCriteriaFromProfile(profile);
-      // Merge: for existing criteria with old seed, overwrite with profile; otherwise only set missing fields
-      const updates =
-        noCriteria || criteriaEmpty || looksLikeOldSeed
+      const noCriteria = !criteria;
+      const needsMerge =
+        noCriteria ||
+        !(criteria?.targetTitles?.length) ||
+        !(criteria?.includeKeywords?.length) ||
+        !(criteria?.workModes?.length) ||
+        !(criteria?.industries?.length);
+      const profileHasAny = (fromProfile.targetTitles?.length || fromProfile.includeKeywords?.length || fromProfile.workModes?.length || fromProfile.industries?.length);
+      if (profileHasAny && needsMerge) {
+        const updates = noCriteria
           ? fromProfile
           : {
-              targetTitles: criteria!.targetTitles?.length ? criteria!.targetTitles : fromProfile.targetTitles,
-              includeKeywords: criteria!.includeKeywords?.length ? criteria!.includeKeywords : fromProfile.includeKeywords,
-              workModes: criteria!.workModes?.length ? criteria!.workModes : fromProfile.workModes,
-              locations: criteria!.locations?.length ? criteria!.locations : fromProfile.locations,
-              industries: criteria!.industries?.length ? criteria!.industries : fromProfile.industries,
+              targetTitles: (criteria!.targetTitles?.length ? criteria!.targetTitles : fromProfile.targetTitles) ?? [],
+              includeKeywords: (criteria!.includeKeywords?.length ? criteria!.includeKeywords : fromProfile.includeKeywords) ?? [],
+              workModes: (criteria!.workModes?.length ? criteria!.workModes : fromProfile.workModes) ?? [],
+              locations: (criteria!.locations?.length ? criteria!.locations : fromProfile.locations) ?? [],
+              industries: (criteria!.industries?.length ? criteria!.industries : fromProfile.industries) ?? [],
             };
-      await updateScanCriteria(updates);
-      criteria = await getScanCriteria(user.id);
+        await updateScanCriteria(updates);
+        criteria = await getScanCriteria(user.id);
+      }
     }
 
     if (!criteria) {

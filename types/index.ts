@@ -308,6 +308,8 @@ export interface Project {
 export const SECTORS = [
   'IT Services',
   'SaaS',
+  'Proptech',
+  'FM',
   'Fintech',
   'AI/ML',
   'DevTools',
