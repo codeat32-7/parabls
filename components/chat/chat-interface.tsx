@@ -45,9 +45,9 @@ export function ChatInterface({
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex min-h-0 flex-1 flex-col">
       {/* Messages */}
-      <ScrollArea className="flex-1 px-4">
+      <ScrollArea className="min-h-0 flex-1 px-4">
         <div className="space-y-6 py-6 max-w-3xl mx-auto">
           {messages.map((message) => (
             <div
@@ -105,9 +105,9 @@ export function ChatInterface({
         </div>
       </ScrollArea>
 
-      {/* Input */}
-      <div className="border-t bg-background/95 backdrop-blur p-4">
-        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+      {/* Input - sticks to bottom */}
+      <div className="shrink-0 border-t bg-background/95 backdrop-blur-sm p-4">
+        <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
           <div className="flex gap-2">
             <Input
               ref={inputRef}

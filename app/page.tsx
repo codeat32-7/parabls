@@ -309,7 +309,7 @@ export default function HomePage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col relative bg-cover bg-center bg-no-repeat"
+      className="flex h-screen flex-col relative bg-cover bg-center bg-no-repeat bg-fixed"
       style={{ backgroundImage: 'url(/background.png)' }}
     >
       {/* Full-screen loading when redirecting to platform */}
@@ -372,7 +372,7 @@ export default function HomePage() {
       </header>
 
       {/* Chat Interface */}
-      <div className="flex-1 flex flex-col max-w-5xl mx-auto w-full">
+      <div className="flex min-h-0 flex-1 flex-col max-w-5xl mx-auto w-full">
         <ChatInterface
           messages={messages}
           onSendMessage={handleSendMessage}
