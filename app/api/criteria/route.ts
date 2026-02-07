@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getScanCriteria, updateScanCriteria, getProfile, buildScanCriteriaFromProfile } from '@/lib/db/supabase';
+import { generateCriteriaSummaries } from '@/lib/ai/summaries';
 import { ScanCriteria } from '@/types';
 
 export async function GET(request: NextRequest) {
@@ -46,10 +47,12 @@ export async function GET(request: NextRequest) {
     }
 
     if (!criteria) {
-      return NextResponse.json({ success: true, data: null });
+      const summaries = await generateCriteriaSummaries(null, profile ?? null);
+      return NextResponse.json({ success: true, data: null, summaries });
     }
 
-    return NextResponse.json({ success: true, data: criteria });
+    const summaries = await generateCriteriaSummaries(criteria, profile ?? null);
+    return NextResponse.json({ success: true, data: criteria, summaries });
   } catch (error) {
     console.error('Error fetching criteria:', error);
     return NextResponse.json(

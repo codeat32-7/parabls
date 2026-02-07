@@ -1,8 +1,8 @@
 # parablr - Project Plan & Status
 
 **Last Updated:** February 2026  
-**Version:** 0.2.0  
-**Status:** MVP in Development — onboarding and auth complete; job discovery next
+**Version:** 0.3.0  
+**Status:** MVP in Development — onboarding and auth complete; story-based criteria and onboarding next, then job discovery
 
 ---
 
@@ -64,11 +64,8 @@
   - Job listing UI
   - Fit score display
   - Shortlist/reject actions
-- ✅ **Criteria Page** (`/criteria`) — Scan Criteria tab
-  - Role preferences
-  - Location preferences
-  - Industry/sector selection
-  - Work mode preferences
+- ✅ **Criteria Page** (`/criteria`) — Scan Criteria tab (current: schema-mirror form; next: story-based sections per initiative)
+  - Role preferences, location, industry, work mode (GET/PUT API; profile merge on load)
 - ✅ **Applications Page** (`/applications`) — Application Review tab
   - Shortlisted jobs
   - Outreach tracking
@@ -146,7 +143,7 @@
 
 ### 8. Deployment
 - ✅ **Vercel deployment** configured
-- ✅ **GitHub integration** (`inbarajb91-cloud/scout-one`)
+- ✅ **GitHub integration** (e.g. `inbarajb91-cloud/parablr`)
 - ✅ **Environment variables** documented
 - ✅ **Supabase ↔ Vercel integration** (auto-sync env vars)
 
@@ -169,12 +166,47 @@
 - ✅ Account creation failing → Fixed (service role key; `SUPABASE_SECRET_KEY` fallback for Vercel)
 - ✅ Prerender errors on `/login` → Fixed (Suspense + `force-dynamic`)
 - ✅ Verify-email TypeScript (`getSession` vs `getUser`) → Fixed
+- ✅ Stuck "Setting up your account..." overlay → Fixed (clear when `?redirect=` and not signed in; error banner on failure)
+- ✅ Home page prerender error on `/` → Fixed (Suspense boundary for `useSearchParams`)
+- ✅ Browser "local network" prompt on Vercel → Fixed (removed fetch-to-localhost debug calls)
+- ✅ Onboarding: final message and currentCompany → Fixed (prompt: require currentCompany, final message says "Creating your account and taking you to your dashboard now")
+
+---
+
+## 📋 Story-Based Criteria & Onboarding (Current Initiative)
+
+**North Star:** "We are not collecting inputs. We are building understanding."
+
+### Goals
+- **Scan Criteria page:** Show narrative summaries (2–3 lines per section), not the database schema. Four sections: *What you're looking for*, *Where and how you want to work*, *What you're optimizing for*, *What you want to avoid*. Minimal controls (add role, add location, work mode); edit via conversation, not forms.
+- **Onboarding:** Keep one continuous conversation; infer as much as possible; optional signals (e.g. compensation, growth vs stability) dynamic and based on user story.
+- **Edit flow:** Multi-turn chat when user clicks "Edit" on a section; AI can ask clarifying questions; intent → update only affected criteria fields → refreshed summaries.
+
+### Implementation Order
+1. **Summary generator** — LLM-generated summaries from criteria + profile with guardrails (no hallucination; only use provided data; fallbacks when empty). Expose via GET criteria (e.g. `summaries` in response).
+2. **Criteria page story blocks** — Replace schema-mirror UI with four sections driven by `summaries`; add minimal controls that update criteria and refetch summaries.
+3. **Edit-by-chat** — New endpoint (e.g. `POST /api/criteria/edit`) for multi-turn edit; intent → field updates → re-summarize; wire Edit button per section to chat UI.
+4. **Optional signals and onboarding** — Use existing `compensationMin`/`compensationMax` and `riskAppetite`; add optional field(s) if needed for "growth vs stability"; extend onboarding extraction and seed logic; "optimizing for" summary dynamic and optional.
+
+### Key Files (to add or change)
+- **New:** `lib/ai/summaries.ts` — Guardrailed LLM summary generator (criteria + profile → four narrative strings).
+- **API:** `app/api/criteria/route.ts` — GET returns `summaries`; new `POST /api/criteria/edit` (or separate route).
+- **Page:** `app/(main)/criteria/page.tsx` — Story sections, minimal controls, Edit chat UI.
+- **Onboarding:** `lib/ai/prompts.ts`, `lib/supabase/auth.ts` — Optional extraction and seed for new signals.
+
+Detailed plan: see `.cursor/plans/` (Story-Based Criteria and Onboarding) or equivalent plan doc in repo.
 
 ---
 
 ## 📋 What's Left to Build (Roadmap)
 
-### Phase 1: Core Job Discovery (Next Priority)
+### Phase 0: Story-Based Criteria & Onboarding (Current Focus)
+- [ ] **Summary generator** — LLM summaries from criteria + profile; guardrails (no hallucination); four sections.
+- [ ] **Criteria page redesign** — Four story blocks + minimal controls; remove schema-mirror form.
+- [ ] **Edit-by-chat** — Multi-turn edit endpoint; intent → criteria updates → refreshed summaries.
+- [ ] **Optional signals** — Compensation, growth vs stability (dynamic/optional); onboarding extraction and seed.
+
+### Phase 1: Core Job Discovery
 - [ ] **ATS Adapters**
   - Greenhouse API integration
   - Lever API integration
@@ -239,6 +271,8 @@
   - When the user tries to run a job scan, if criteria are missing, show a short “quick questions” step (target roles, daily work, years), save to `scan_criteria`, then run the scan—instead of blocking everything in onboarding.
 - [ ] **Onboarding chat latency**
   - Currently using Gemini 2.5 Flash Lite and a 768-token cap for faster replies. For better perceived latency: add streaming so the user sees the reply as it's generated, or surface a typing indicator while waiting.
+- [ ] **Criteria: optional enhancements**
+  - After story-based v1: consider more explicit controls or richer edit flows based on feedback.
 
 ---
 
@@ -263,7 +297,7 @@
 
 ### Project Structure
 ```
-scoutone/
+parablr/
 ├── app/
 │   ├── (main)/          # Main app (auth required; middleware)
 │   │   ├── jobs/
@@ -310,7 +344,7 @@ scoutone/
 ## 🚀 Deployment
 
 ### Vercel Setup
-1. **Connect GitHub repo** (`inbarajb91-cloud/scout-one`)
+1. **Connect GitHub repo** (e.g. `inbarajb91-cloud/parablr`)
 2. **Install Supabase integration** (auto-syncs env vars)
 3. **Add manual env vars:**
    - `GEMINI_API_KEY`
@@ -370,7 +404,13 @@ scoutone/
 
 ## 📝 Next Immediate Steps
 
-### Priority 1: Job Discovery
+### Priority 1: Story-Based Criteria & Onboarding (implement now)
+1. **Summary generator** — Add `lib/ai/summaries.ts`; guardrailed LLM that turns criteria + profile into four narrative strings; wire into GET `/api/criteria` (return `summaries`).
+2. **Criteria page story blocks** — Redesign `app/(main)/criteria/page.tsx`: four sections (What you're looking for, Where and how you work, What you're optimizing for, What you want to avoid) + minimal controls (add role, add location, work mode).
+3. **Edit-by-chat** — Add `POST /api/criteria/edit` (section + messages); multi-turn; intent → update criteria → return new summaries; add Edit chat UI per section.
+4. **Optional signals** — Use existing compensation and riskAppetite in summary; extend onboarding extraction for optional "optimizing for" signals if needed.
+
+### Priority 2: Job Discovery
 1. **Seed company database**
    - Add 50-100 companies by sector
    - Include ATS type (Greenhouse, Lever, custom)
@@ -384,13 +424,13 @@ scoutone/
    - Store jobs in `jobs` table
    - Match against user criteria
 
-### Priority 2: Fit Scoring
+### Priority 3: Fit Scoring
 1. **Wire up Gemini fit analysis**
    - Use existing `analyzeFit()` in `lib/ai/gemini.ts`
    - Call on job view
    - Display score + reasoning
 
-### Priority 3: Application Tracking
+### Priority 4: Application Tracking
 1. **Shortlist functionality**
    - Add to shortlist button
    - Update `user_jobs` table
@@ -459,7 +499,7 @@ scoutone/
 
 ---
 
-**Document Version:** 1.1  
+**Document Version:** 1.2  
 **Last Updated:** February 2026  
 **Maintained By:** Inbaraj B
 

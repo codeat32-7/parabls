@@ -97,6 +97,26 @@ class GeminiClient {
     return data.candidates[0]?.content?.parts[0]?.text || '';
   }
 
+  /**
+   * Single-turn text generation with system instruction (e.g. for criteria summaries).
+   * Returns raw response text; caller parses as needed.
+   */
+  async generateText(
+    systemInstruction: string,
+    userContent: string,
+    maxTokens = 1024
+  ): Promise<string> {
+    const request: GeminiRequest = {
+      contents: [{ role: 'user', parts: [{ text: userContent }] }],
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: maxTokens,
+      },
+    };
+    return this.makeRequest(request);
+  }
+
   // ============================================
   // Onboarding Conversation
   // ============================================

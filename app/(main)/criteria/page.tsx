@@ -2,24 +2,27 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { 
-  Briefcase, 
-  MapPin, 
-  Building2, 
-  Calendar,
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Briefcase,
+  MapPin,
+  Target,
+  ShieldOff,
   Plus,
   X,
-  Save,
-  Sparkles,
-  AlertCircle
+  AlertCircle,
+  Pencil,
+  Loader2,
+  Send,
 } from 'lucide-react';
-import { WORK_MODE_OPTIONS, TIME_WINDOW_OPTIONS } from '@/lib/constants';
-import { ScanCriteria } from '@/types';
+import { WORK_MODE_OPTIONS } from '@/lib/constants';
+import { ScanCriteria, type WorkMode } from '@/types';
+import type { CriteriaSummaries } from '@/lib/ai/summaries';
 
 const defaultCriteria: Partial<ScanCriteria> = {
   targetTitles: [],
@@ -32,36 +35,46 @@ const defaultCriteria: Partial<ScanCriteria> = {
   industries: [],
 };
 
+const STORY_SECTIONS: { key: keyof CriteriaSummaries; title: string; icon: typeof Briefcase }[] = [
+  { key: 'lookingFor', title: "What you're looking for", icon: Briefcase },
+  { key: 'whereAndHow', title: 'Where and how you want to work', icon: MapPin },
+  { key: 'optimizingFor', title: "What you're optimizing for", icon: Target },
+  { key: 'avoid', title: 'What you want to avoid', icon: ShieldOff },
+];
+
 export default function CriteriaPage() {
   const [criteria, setCriteria] = useState<Partial<ScanCriteria>>(defaultCriteria);
+  const [summaries, setSummaries] = useState<CriteriaSummaries | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState('');
-  const [newKeyword, setNewKeyword] = useState('');
-  const [newExcludeKeyword, setNewExcludeKeyword] = useState('');
   const [newLocation, setNewLocation] = useState('');
-  const [newIndustry, setNewIndustry] = useState('');
-  const [newRoleLevel, setNewRoleLevel] = useState('');
+
+  const [editingSection, setEditingSection] = useState<keyof CriteriaSummaries | null>(null);
+  const [editMessages, setEditMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
+  const [editInput, setEditInput] = useState('');
+  const [editLoading, setEditLoading] = useState(false);
 
   useEffect(() => {
     loadCriteria();
   }, []);
 
-  const loadCriteria = async () => {
+  const loadCriteria = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
       const response = await fetch('/api/criteria');
       const result = await response.json();
-      
+
       if (result.success) {
         if (result.data) {
           setCriteria({ ...defaultCriteria, ...result.data });
         } else {
           setCriteria(defaultCriteria);
         }
+        setSummaries(result.summaries ?? null);
       } else {
         setError(result.error || 'Failed to load criteria');
       }
@@ -69,80 +82,118 @@ export default function CriteriaPage() {
       setError('Failed to load criteria');
       console.error('Error loading criteria:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
-  const handleSave = async () => {
+  const saveAndRefresh = async (updates: Partial<ScanCriteria>) => {
+    const next = { ...criteria, ...updates };
+    setCriteria(next);
     try {
       setSaving(true);
       setError(null);
       const response = await fetch('/api/criteria', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(criteria),
+        body: JSON.stringify(next),
       });
-      
       const result = await response.json();
-      
       if (result.success) {
-        setCriteria(result.data);
-        // Show success message (you could add a toast here)
+        await loadCriteria(true);
       } else {
-        setError(result.error || 'Failed to save criteria');
+        setError(result.error || 'Failed to save');
       }
     } catch (err) {
-      setError('Failed to save criteria');
-      console.error('Error saving criteria:', err);
+      setError('Failed to save');
+      console.error(err);
     } finally {
       setSaving(false);
     }
   };
 
   const addItem = (field: keyof ScanCriteria, value: string) => {
-    if (value.trim()) {
-      const current = criteria[field] as string[] || [];
-      setCriteria({
-        ...criteria,
-        [field]: [...current, value.trim()],
-      });
-    }
+    if (!value.trim()) return;
+    const current = (criteria[field] as string[]) || [];
+    const updated = [...current, value.trim()];
+    saveAndRefresh({ [field]: updated });
+    if (field === 'targetTitles') setNewTitle('');
+    if (field === 'locations') setNewLocation('');
   };
 
   const removeItem = (field: keyof ScanCriteria, index: number) => {
-    const current = criteria[field] as string[] || [];
-    setCriteria({
-      ...criteria,
-      [field]: current.filter((_, i) => i !== index),
-    });
+    const current = (criteria[field] as string[]) || [];
+    saveAndRefresh({ [field]: current.filter((_, i) => i !== index) });
   };
 
-  const toggleArrayItem = (field: keyof ScanCriteria, value: string) => {
-    const arr = (criteria[field] as string[]) || [];
-    if (arr.includes(value)) {
-      setCriteria({
-        ...criteria,
-        [field]: arr.filter((v) => v !== value),
+  const toggleWorkMode = (value: string) => {
+    const arr = (criteria.workModes as string[]) || [];
+    const next = arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value];
+    saveAndRefresh({ workModes: next as WorkMode[] });
+  };
+
+  const openEdit = (section: keyof CriteriaSummaries) => {
+    setEditingSection(section);
+    setEditMessages([]);
+    setEditInput('');
+  };
+
+  const closeEdit = () => {
+    setEditingSection(null);
+    setEditMessages([]);
+    setEditInput('');
+  };
+
+  const sendEditMessage = async () => {
+    const text = editInput.trim();
+    if (!text || !editingSection || editLoading) return;
+
+    const userMessage = { role: 'user' as const, content: text };
+    const nextMessages = [...editMessages, userMessage];
+    setEditMessages(nextMessages);
+    setEditInput('');
+    setEditLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/criteria/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ section: editingSection, messages: nextMessages }),
       });
-    } else {
-      setCriteria({
-        ...criteria,
-        [field]: [...arr, value],
-      });
+      const result = await response.json();
+
+      if (!result.success) {
+        setError(result.error || 'Edit failed');
+        setEditLoading(false);
+        return;
+      }
+
+      if (result.type === 'question') {
+        setEditMessages((prev) => [...prev, { role: 'assistant', content: result.message || 'What would you like to change?' }]);
+      } else if (result.type === 'applied' && result.summaries) {
+        setSummaries(result.summaries);
+        await loadCriteria(true);
+        closeEdit();
+      }
+    } catch (err) {
+      setError('Failed to save edit');
+      console.error(err);
+    } finally {
+      setEditLoading(false);
     }
   };
 
   if (loading) {
     return (
       <div className="max-w-4xl space-y-6">
+        <Skeleton className="h-6 w-64" />
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
             <CardHeader>
               <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-64 mt-2" />
             </CardHeader>
             <CardContent>
-              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-16 w-full" />
             </CardContent>
           </Card>
         ))}
@@ -150,7 +201,7 @@ export default function CriteriaPage() {
     );
   }
 
-  if (error && !criteria.targetTitles) {
+  if (error && !summaries) {
     return (
       <div className="max-w-4xl space-y-6">
         <Card>
@@ -158,272 +209,186 @@ export default function CriteriaPage() {
             <AlertCircle className="h-12 w-12 text-destructive mb-4" />
             <h3 className="text-lg font-medium mb-2">Error loading criteria</h3>
             <p className="text-muted-foreground text-center mb-4">{error}</p>
-            <Button onClick={loadCriteria}>Try Again</Button>
+            <Button onClick={() => loadCriteria()}>Try Again</Button>
           </CardContent>
         </Card>
       </div>
     );
   }
 
+  const summaryMap = summaries ?? {
+    lookingFor: 'Not specified yet',
+    whereAndHow: 'Not specified yet',
+    optimizingFor: 'Not specified yet',
+    avoid: 'Not specified yet',
+  };
+
   return (
     <div className="max-w-4xl space-y-6">
       <p className="text-muted-foreground text-sm">
-        Criteria from our conversation—what we understood about your job search. Edit or add below as needed.
+        Our understanding of your job search from our conversation. Edit with the controls below or use Edit to change anything in your own words.
       </p>
-      {/* Role Targets */}
+
+      {/* Story sections */}
+      {STORY_SECTIONS.map(({ key, title, icon: Icon }) => (
+        <Card key={key}>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <div className="flex items-center gap-2">
+              <Icon className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base">{title}</CardTitle>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              aria-label={`Edit ${title}`}
+              onClick={() => openEdit(key)}
+            >
+              <Pencil className="h-4 w-4 mr-1" />
+              Edit
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{summaryMap[key]}</p>
+          </CardContent>
+        </Card>
+      ))}
+
+      {/* Edit-by-chat dialog */}
+      <Dialog open={!!editingSection} onOpenChange={(open) => !open && closeEdit()}>
+        <DialogContent className="sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>
+              {editingSection && STORY_SECTIONS.find((s) => s.key === editingSection)?.title}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">What do you want to change? I’ll update it for you.</p>
+            {editMessages.length > 0 && (
+              <div className="space-y-2 max-h-48 overflow-y-auto rounded border p-3 bg-muted/30">
+                {editMessages.map((msg, i) => (
+                  <div
+                    key={i}
+                    className={`text-sm ${msg.role === 'user' ? 'text-right' : 'text-left'}`}
+                  >
+                    <span className="font-medium">{msg.role === 'user' ? 'You' : 'parablr'}: </span>
+                    <span className="whitespace-pre-wrap">{msg.content}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Textarea
+                placeholder="e.g. Add Product Manager to my target roles"
+                value={editInput}
+                onChange={(e) => setEditInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendEditMessage();
+                  }
+                }}
+                rows={2}
+                className="resize-none"
+                disabled={editLoading}
+              />
+              <Button
+                type="button"
+                size="icon"
+                onClick={sendEditMessage}
+                disabled={!editInput.trim() || editLoading}
+                className="shrink-0"
+              >
+                {editLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Send className="h-4 w-4" aria-hidden />
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Minimal controls */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-primary" />
-            <CardTitle>Role Targets</CardTitle>
-          </div>
-          <CardDescription>What kind of roles are you looking for?</CardDescription>
+          <CardTitle className="text-base">Quick add</CardTitle>
+          <p className="text-sm text-muted-foreground">Add a role, location, or work mode. Changes save and refresh your summaries above.</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Target Titles */}
-          <div>
-            <label className="text-sm font-medium mb-2 block">Job Titles</label>
-            <div className="flex gap-2 mb-2">
-              <Input
-                placeholder="Add job title..."
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    addItem('targetTitles', newTitle);
-                    setNewTitle('');
-                  }
-                }}
-              />
-              <Button
-                size="icon"
-                onClick={() => {
-                  addItem('targetTitles', newTitle);
-                  setNewTitle('');
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(criteria.targetTitles || []).map((title, index) => (
-                <Badge key={index} variant="secondary" className="gap-1">
-                  {title}
-                  <button onClick={() => removeItem('targetTitles', index)}>
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Include Keywords */}
-          <div>
-            <label className="text-sm font-medium mb-2 block">Include Keywords</label>
-            <div className="flex gap-2 mb-2">
-              <Input
-                placeholder="Add keyword to include..."
-                value={newKeyword}
-                onChange={(e) => setNewKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    addItem('includeKeywords', newKeyword);
-                    setNewKeyword('');
-                  }
-                }}
-              />
-              <Button
-                size="icon"
-                onClick={() => {
-                  addItem('includeKeywords', newKeyword);
-                  setNewKeyword('');
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(criteria.includeKeywords || []).map((keyword, index) => (
-                <Badge key={index} variant="default" className="gap-1 bg-green-100 text-green-800 hover:bg-green-200">
-                  + {keyword}
-                  <button onClick={() => removeItem('includeKeywords', index)}>
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-          </div>
-
-          {/* Exclude Keywords */}
-          <div>
-            <label className="text-sm font-medium mb-2 block">Exclude Keywords</label>
-            <div className="flex gap-2 mb-2">
-              <Input
-                placeholder="Add keyword to exclude..."
-                value={newExcludeKeyword}
-                onChange={(e) => setNewExcludeKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    addItem('excludeKeywords', newExcludeKeyword);
-                    setNewExcludeKeyword('');
-                  }
-                }}
-              />
-              <Button
-                size="icon"
-                onClick={() => {
-                  addItem('excludeKeywords', newExcludeKeyword);
-                  setNewExcludeKeyword('');
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(criteria.excludeKeywords || []).map((keyword, index) => (
-                <Badge key={index} variant="destructive" className="gap-1">
-                  - {keyword}
-                  <button onClick={() => removeItem('excludeKeywords', index)}>
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Role Level — from conversation + free add */}
-          <div>
-            <label className="text-sm font-medium mb-2 block">Role Level</label>
-            <div className="flex gap-2 mb-2">
-              <Input
-                placeholder="Add role level (e.g. IC, Tech Lead, Manager)..."
-                value={newRoleLevel}
-                onChange={(e) => setNewRoleLevel(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    addItem('roleLevels', newRoleLevel);
-                    setNewRoleLevel('');
-                  }
-                }}
-              />
-              <Button
-                size="icon"
-                onClick={() => {
-                  addItem('roleLevels', newRoleLevel);
-                  setNewRoleLevel('');
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(criteria.roleLevels || []).map((level, index) => (
-                <Badge key={index} variant="secondary" className="gap-1">
-                  {level}
-                  <button onClick={() => removeItem('roleLevels', index)}>
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Time Window */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-primary" />
-            <CardTitle>Time Window</CardTitle>
-          </div>
-          <CardDescription>How recent should job postings be?</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-2">
-            {TIME_WINDOW_OPTIONS.map((option) => (
-              <Badge
-                key={option.value}
-                variant={criteria.timeWindowDays === option.value ? 'default' : 'outline'}
-                className="cursor-pointer"
-                onClick={() => setCriteria({ ...criteria, timeWindowDays: option.value })}
-              >
-                {criteria.timeWindowDays === option.value && '✓ '}
-                {option.label}
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="text-sm font-medium sr-only">Add role</label>
+            <Input
+              placeholder="Add role title..."
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addItem('targetTitles', newTitle)}
+              className="max-w-[200px]"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => addItem('targetTitles', newTitle)}
+              disabled={saving}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Add role
+            </Button>
+            {(criteria.targetTitles ?? []).map((title, i) => (
+              <Badge key={i} variant="secondary" className="gap-1">
+                {title}
+                <button type="button" onClick={() => removeItem('targetTitles', i)} aria-label={`Remove ${title}`}>
+                  <X className="h-3 w-3" />
+                </button>
               </Badge>
             ))}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Location & Work Mode */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-primary" />
-            <CardTitle>Location & Work Mode</CardTitle>
-          </div>
-          <CardDescription>Where do you want to work?</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Locations */}
-          <div>
-            <label className="text-sm font-medium mb-2 block">Locations</label>
-            <div className="flex gap-2 mb-2">
-              <Input
-                placeholder="Add location..."
-                value={newLocation}
-                onChange={(e) => setNewLocation(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    addItem('locations', newLocation);
-                    setNewLocation('');
-                  }
-                }}
-              />
-              <Button
-                size="icon"
-                onClick={() => {
-                  addItem('locations', newLocation);
-                  setNewLocation('');
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(criteria.locations || []).map((location, index) => (
-                <Badge key={index} variant="secondary" className="gap-1">
-                  {location}
-                  <button onClick={() => removeItem('locations', index)}>
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="text-sm font-medium sr-only">Add location</label>
+            <Input
+              placeholder="Add location..."
+              value={newLocation}
+              onChange={(e) => setNewLocation(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addItem('locations', newLocation)}
+              className="max-w-[200px]"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => addItem('locations', newLocation)}
+              disabled={saving}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Add location
+            </Button>
+            {(criteria.locations ?? []).map((loc, i) => (
+              <Badge key={i} variant="secondary" className="gap-1">
+                {loc}
+                <button type="button" onClick={() => removeItem('locations', i)} aria-label={`Remove ${loc}`}>
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            ))}
           </div>
 
-          <Separator />
-
-          {/* Work Mode */}
           <div>
-            <label className="text-sm font-medium mb-2 block">Work Mode</label>
-            <div className="flex flex-wrap gap-2">
-              {WORK_MODE_OPTIONS.map((option) => {
-                const workModes = criteria.workModes || [];
+            <span className="text-sm font-medium mr-2">Work mode:</span>
+            <div className="flex flex-wrap gap-2 mt-1">
+              {WORK_MODE_OPTIONS.map((opt) => {
+                const active = (criteria.workModes ?? []).includes(opt.value);
                 return (
                   <Badge
-                    key={option.value}
-                    variant={workModes.includes(option.value as any) ? 'default' : 'outline'}
+                    key={opt.value}
+                    variant={active ? 'default' : 'outline'}
                     className="cursor-pointer"
-                    onClick={() => toggleArrayItem('workModes', option.value)}
+                    onClick={() => toggleWorkMode(opt.value)}
                   >
-                    {workModes.includes(option.value as any) && '✓ '}
-                    {option.label}
+                    {active && '✓ '}
+                    {opt.label}
                   </Badge>
                 );
               })}
@@ -432,68 +397,12 @@ export default function CriteriaPage() {
         </CardContent>
       </Card>
 
-      {/* Industry & Domain — from conversation + free add (no fixed list) */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-primary" />
-            <CardTitle>Industry & Domain</CardTitle>
-          </div>
-          <CardDescription>Sectors from our conversation; add or edit as you like.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-2 mb-2">
-            <Input
-              placeholder="Add sector or industry (e.g. Proptech, FM, SaaS)..."
-              value={newIndustry}
-              onChange={(e) => setNewIndustry(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  addItem('industries', newIndustry);
-                  setNewIndustry('');
-                }
-              }}
-            />
-            <Button
-              size="icon"
-              onClick={() => {
-                addItem('industries', newIndustry);
-                setNewIndustry('');
-              }}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(criteria.industries || []).map((industry, index) => (
-              <Badge key={index} variant="secondary" className="gap-1">
-                {industry}
-                <button onClick={() => removeItem('industries', index)}>
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Save Button */}
-      <div className="flex justify-end gap-3">
-        {error && (
-          <div className="flex items-center gap-2 text-sm text-destructive">
-            <AlertCircle className="h-4 w-4" />
-            {error}
-          </div>
-        )}
-        <Button variant="outline" disabled={saving}>
-          <Sparkles className="mr-2 h-4 w-4" />
-          AI Suggestions
-        </Button>
-        <Button onClick={handleSave} disabled={saving}>
-          <Save className="mr-2 h-4 w-4" />
-          {saving ? 'Saving...' : 'Save Criteria'}
-        </Button>
-      </div>
+      {error && (
+        <div className="flex items-center gap-2 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {error}
+        </div>
+      )}
     </div>
   );
 }
