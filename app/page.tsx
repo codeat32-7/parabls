@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { Loader2 } from 'lucide-react';
@@ -62,7 +62,7 @@ function sanitizeConversation(messages: ChatMessage[]): ChatMessage[] {
   return cleaned;
 }
 
-export default function HomePage() {
+function HomePageContent() {
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_ASSISTANT_MESSAGE]);
   const [isLoading, setIsLoading] = useState(false);
@@ -418,5 +418,35 @@ export default function HomePage() {
 
       {/* Account creation happens silently in background - no modal */}
     </div>
+  );
+}
+
+/** Minimal fallback while search params are resolved (fixes prerender / useSearchParams). */
+function HomePageFallback() {
+  return (
+    <div
+      className="min-h-screen flex flex-col relative bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: 'url(/background.png)' }}
+    >
+      <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+        <div className="container flex h-16 items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Image src="/parablr-logo.png" alt="parablr" width={32} height={32} className="h-8 w-8 object-contain" />
+            <span className="text-lg font-semibold">parablr</span>
+          </div>
+        </div>
+      </header>
+      <div className="flex-1 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<HomePageFallback />}>
+      <HomePageContent />
+    </Suspense>
   );
 }
