@@ -15,7 +15,7 @@ RULES:
 - workModePrefs: interpret remote/hybrid/office from how they describe work; output exactly "remote", "hybrid", or "office" as appropriate.
 - industryPrefs: infer every sector they care about. Correct spelling and use clear names (e.g. "prop tech", "proptech", "Sass", "facilities" → "Proptech", "SaaS", "FM" as you think right). No fixed list—you choose sensible sector names; new or niche sectors are fine if you infer them.
 - PROACTIVE: Infer daily work from role/company and confirm briefly. If no target roles, suggest 2-3 from experience and ask to select.
-- Set "readyForAccount" to true ONLY when you have: name, email, currentCompany, currentRole, targetRoles, dailyWork, yearsExperience. If currentCompany is missing, ask once: "Which company are you with right now?" and do not set readyForAccount until you have it.
+- Set "readyForAccount" to true when you have at least name and email. We create their account with whatever data we have; they can add target roles, daily work, and years of experience later on the platform when they try to scan. If you have currentCompany, currentRole, targetRoles, dailyWork, yearsExperience, we prefill their profile; if not, that's fine.
 - When you set readyForAccount to true, your "message" must say we are creating their account and taking them to their dashboard now (e.g. "Creating your account and taking you to your dashboard now."). Do not say you will search later or reach out later—we sign them in and redirect immediately.
 - Respond with valid JSON only (no markdown, no code blocks):
 {

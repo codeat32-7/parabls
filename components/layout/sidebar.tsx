@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,20 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [criteriaIncomplete, setCriteriaIncomplete] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/criteria')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data.success && data.criteriaComplete === false) {
+          setCriteriaIncomplete(true);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   return (
     <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r border-border bg-card">
@@ -52,6 +67,7 @@ export function Sidebar() {
         <nav className="flex-1 space-y-1 px-3 py-4">
           {navItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+            const showCriteriaBadge = item.href === '/criteria' && criteriaIncomplete;
             return (
               <Link
                 key={item.href}
@@ -63,9 +79,16 @@ export function Sidebar() {
                     : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                 )}
               >
-                <item.icon className="h-5 w-5" />
-                <div className="flex flex-col">
-                  <span>{item.name}</span>
+                <item.icon className="h-5 w-5 shrink-0" />
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    {item.name}
+                    {showCriteriaBadge && (
+                      <span className="rounded-full bg-amber-500/90 text-[10px] font-medium text-white px-1.5 py-0.5 shrink-0">
+                        Complete your criteria
+                      </span>
+                    )}
+                  </span>
                   {!isActive && (
                     <span className="text-xs text-muted-foreground">
                       {item.description}

@@ -49,11 +49,23 @@ export async function GET(_request: NextRequest) {
 
     if (!criteria) {
       const summaries = await generateCriteriaSummaries(null, profile ?? null);
-      return NextResponse.json({ success: true, data: null, summaries });
+      const hasTargetTitles = (profile?.targetRoles?.length ?? 0) > 0;
+      const hasDailyWork = !!(profile?.dailyWork && String(profile.dailyWork).trim());
+      const hasYears = typeof profile?.yearsExperience === 'number';
+      const criteriaComplete = hasTargetTitles && hasDailyWork && hasYears;
+      const targetTitles = profile?.targetRoles ?? [];
+      const profileSlice = { dailyWork: profile?.dailyWork ?? '', yearsExperience: profile?.yearsExperience ?? null, targetTitles };
+      return NextResponse.json({ success: true, data: null, summaries, criteriaComplete, profileSlice });
     }
 
     const summaries = await generateCriteriaSummaries(criteria, profile ?? null);
-    return NextResponse.json({ success: true, data: criteria, summaries });
+    const hasTargetTitles = (criteria.targetTitles?.length ?? 0) > 0;
+    const hasDailyWork = !!(profile?.dailyWork && String(profile.dailyWork).trim());
+    const hasYears = typeof profile?.yearsExperience === 'number';
+    const criteriaComplete = hasTargetTitles && hasDailyWork && hasYears;
+    const targetTitles = criteria.targetTitles ?? profile?.targetRoles ?? [];
+    const profileSlice = { dailyWork: profile?.dailyWork ?? '', yearsExperience: profile?.yearsExperience ?? null, targetTitles };
+    return NextResponse.json({ success: true, data: criteria, summaries, criteriaComplete, profileSlice });
   } catch (error) {
     console.error('Error fetching criteria:', error);
     return NextResponse.json(

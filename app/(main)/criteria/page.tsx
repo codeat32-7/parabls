@@ -35,11 +35,18 @@ const defaultCriteria: Partial<ScanCriteria> = {
   industries: [],
 };
 
-const STORY_SECTIONS: { key: keyof CriteriaSummaries; title: string; icon: typeof Briefcase }[] = [
-  { key: 'lookingFor', title: "What you're looking for", icon: Briefcase },
-  { key: 'whereAndHow', title: 'Where and how you want to work', icon: MapPin },
-  { key: 'optimizingFor', title: "What you're optimizing for", icon: Target },
-  { key: 'avoid', title: 'What you want to avoid', icon: ShieldOff },
+const FALLBACK = 'Not specified yet';
+
+const STORY_SECTIONS: {
+  key: keyof CriteriaSummaries;
+  title: string;
+  icon: typeof Briefcase;
+  nudge: string;
+}[] = [
+  { key: 'lookingFor', title: "What you're looking for", icon: Briefcase, nudge: 'Add a role or two so we can match you better.' },
+  { key: 'whereAndHow', title: 'Where and how you want to work', icon: MapPin, nudge: 'What does your typical day look like? Add locations and work mode.' },
+  { key: 'optimizingFor', title: "What you're optimizing for", icon: Target, nudge: 'What matters most—growth, stability, flexibility?' },
+  { key: 'avoid', title: 'What you want to avoid', icon: ShieldOff, nudge: 'Anything you want to avoid? Add keywords or deal-breakers.' },
 ];
 
 export default function CriteriaPage() {
@@ -230,29 +237,35 @@ export default function CriteriaPage() {
       </p>
 
       {/* Story sections */}
-      {STORY_SECTIONS.map(({ key, title, icon: Icon }) => (
-        <Card key={key}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <div className="flex items-center gap-2">
-              <Icon className="h-5 w-5 text-primary" />
-              <CardTitle className="text-base">{title}</CardTitle>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              aria-label={`Edit ${title}`}
-              onClick={() => openEdit(key)}
-            >
-              <Pencil className="h-4 w-4 mr-1" />
-              Edit
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-foreground whitespace-pre-wrap">{summaryMap[key]}</p>
-          </CardContent>
-        </Card>
-      ))}
+      {STORY_SECTIONS.map(({ key, title, icon: Icon, nudge }) => {
+        const isEmpty = !summaryMap[key] || String(summaryMap[key]).trim() === FALLBACK;
+        return (
+          <Card key={key}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <div className="flex items-center gap-2">
+                <Icon className="h-5 w-5 text-primary" />
+                <CardTitle className="text-base">{title}</CardTitle>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                aria-label={`Edit ${title}`}
+                onClick={() => openEdit(key)}
+              >
+                <Pencil className="h-4 w-4 mr-1" />
+                Edit
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-foreground whitespace-pre-wrap">{summaryMap[key]}</p>
+              {isEmpty && (
+                <p className="text-sm text-muted-foreground mt-2 italic">{nudge}</p>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })}
 
       {/* Edit-by-chat dialog */}
       <Dialog open={!!editingSection} onOpenChange={(open) => !open && closeEdit()}>

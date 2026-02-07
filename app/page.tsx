@@ -14,8 +14,7 @@ import {
   loadGuestSessionRemote,
   clearGuestSession,
   deleteGuestSessionRemote,
-  hasRequiredData,
-  hasMandatorySearchData,
+  hasMinimalDataForAccount,
 } from '@/lib/guest-session';
 import { createClient } from '@/lib/supabase/client';
 import { ALLOWED_CHAT_MODELS } from '@/lib/ai/gemini';
@@ -222,11 +221,10 @@ function HomePageContent() {
         }, 1500);
       }
 
-      // Create account only after we have full onboarding (all questions answered). Never push to login mid-flow.
-      const hasFullOnboarding =
-        hasRequiredData(updatedExtractedData) && hasMandatorySearchData(updatedExtractedData);
-      console.log('[parablr] create-account decision', { readyForAccount, hasFullOnboarding, isCreatingAccount, willCall: !!(readyForAccount && hasFullOnboarding && !isCreatingAccount) });
-      if (readyForAccount && hasFullOnboarding && !isCreatingAccount) {
+      // Create account when we have at least name + email and AI says ready. Rest can be added on platform when they scan.
+      const canCreateAccount = hasMinimalDataForAccount(updatedExtractedData);
+      console.log('[parablr] create-account decision', { readyForAccount, canCreateAccount, isCreatingAccount, willCall: !!(readyForAccount && canCreateAccount && !isCreatingAccount) });
+      if (readyForAccount && canCreateAccount && !isCreatingAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
         handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string)

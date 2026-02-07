@@ -107,7 +107,12 @@ export async function loadGuestSessionRemote(sessionId: string): Promise<GuestSe
   }
 }
 
-// Check if we have all required data for account creation
+// Minimal data needed to create an account — name and email. Rest can be added on platform when they scan.
+export function hasMinimalDataForAccount(extractedData: Record<string, unknown>): boolean {
+  return !!(extractedData.name && extractedData.email);
+}
+
+// Check if we have all required data for full profile (used when we have full onboarding)
 export function hasRequiredData(extractedData: Record<string, unknown>): boolean {
   return !!(
     extractedData.name &&

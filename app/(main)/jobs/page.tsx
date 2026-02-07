@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { 
   Briefcase, 
   MapPin, 
@@ -15,7 +18,9 @@ import {
   ThumbsDown,
   Sparkles,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  Plus,
+  X
 } from 'lucide-react';
 import { Job } from '@/types';
 
@@ -49,15 +54,39 @@ const fitScoreConfig = {
   },
 };
 
+type ProfileSlice = { dailyWork: string; yearsExperience: number | null; targetTitles: string[] };
+
 export default function JobsPage() {
   const [isScanning, setIsScanning] = useState(false);
   const [jobs, setJobs] = useState<JobWithUserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [criteriaComplete, setCriteriaComplete] = useState<boolean | null>(null);
+  const [profileSlice, setProfileSlice] = useState<ProfileSlice | null>(null);
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
+  const [quickSetupSaving, setQuickSetupSaving] = useState(false);
+  const [quickSetupTargetTitles, setQuickSetupTargetTitles] = useState<string[]>([]);
+  const [quickSetupNewTitle, setQuickSetupNewTitle] = useState('');
+  const [quickSetupDailyWork, setQuickSetupDailyWork] = useState('');
+  const [quickSetupYears, setQuickSetupYears] = useState<string>('');
 
   useEffect(() => {
     loadJobs();
+    loadCriteriaStatus();
   }, []);
+
+  const loadCriteriaStatus = async () => {
+    try {
+      const response = await fetch('/api/criteria');
+      const result = await response.json();
+      if (result.success) {
+        setCriteriaComplete(result.criteriaComplete ?? false);
+        setProfileSlice(result.profileSlice ?? null);
+      }
+    } catch {
+      setCriteriaComplete(false);
+    }
+  };
 
   const loadJobs = async () => {
     try {
@@ -79,12 +108,73 @@ export default function JobsPage() {
     }
   };
 
-  const handleScan = async () => {
+  const openQuickSetup = () => {
+    if (profileSlice) {
+      setQuickSetupTargetTitles(profileSlice.targetTitles ?? []);
+      setQuickSetupDailyWork(profileSlice.dailyWork ?? '');
+      setQuickSetupYears(profileSlice.yearsExperience != null ? String(profileSlice.yearsExperience) : '');
+    } else {
+      setQuickSetupTargetTitles([]);
+      setQuickSetupDailyWork('');
+      setQuickSetupYears('');
+    }
+    setQuickSetupOpen(true);
+  };
+
+  const saveQuickSetup = async () => {
+    const titles = quickSetupTargetTitles.filter(Boolean);
+    const dailyWork = quickSetupDailyWork.trim();
+    const years = quickSetupYears.trim() === '' ? null : parseInt(quickSetupYears, 10);
+    if (titles.length === 0 || !dailyWork || years == null || isNaN(years) || years < 0) return;
+    setQuickSetupSaving(true);
+    try {
+      await fetch('/api/criteria', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetTitles: titles }),
+      });
+      await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dailyWork, yearsExperience: years }),
+      });
+      setCriteriaComplete(true);
+      setQuickSetupOpen(false);
+      await loadCriteriaStatus();
+      await runScan();
+    } catch (err) {
+      console.error('Quick setup save failed', err);
+    } finally {
+      setQuickSetupSaving(false);
+    }
+  };
+
+  const runScan = async () => {
     setIsScanning(true);
     // TODO: Implement actual job scanning
     await new Promise((resolve) => setTimeout(resolve, 2000));
     setIsScanning(false);
-    loadJobs(); // Refresh after scan
+    loadJobs();
+  };
+
+  const handleScan = async () => {
+    if (criteriaComplete === false) {
+      openQuickSetup();
+      return;
+    }
+    await runScan();
+  };
+
+  const addQuickSetupTitle = () => {
+    const t = quickSetupNewTitle.trim();
+    if (t) {
+      setQuickSetupTargetTitles((prev) => [...prev, t]);
+      setQuickSetupNewTitle('');
+    }
+  };
+
+  const removeQuickSetupTitle = (index: number) => {
+    setQuickSetupTargetTitles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleShortlist = async (jobId: string) => {
@@ -147,8 +237,82 @@ export default function JobsPage() {
     );
   }
 
+  const canSubmitQuickSetup =
+    quickSetupTargetTitles.length > 0 &&
+    quickSetupDailyWork.trim() &&
+    quickSetupYears.trim() !== '' &&
+    !isNaN(parseInt(quickSetupYears, 10)) &&
+    parseInt(quickSetupYears, 10) >= 0;
+
   return (
     <div className="space-y-6">
+      {/* Quick Setup modal when criteria incomplete */}
+      <Dialog open={quickSetupOpen} onOpenChange={setQuickSetupOpen}>
+        <DialogContent className="sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>Complete your criteria to scan</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              Add a role or two, what you do day to day, and years of experience so we can match you better.
+            </p>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Target roles</label>
+              <div className="flex gap-2 mt-1">
+                <Input
+                  placeholder="e.g. Product Manager"
+                  value={quickSetupNewTitle}
+                  onChange={(e) => setQuickSetupNewTitle(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addQuickSetupTitle())}
+                />
+                <Button type="button" size="sm" variant="secondary" onClick={addQuickSetupTitle}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {quickSetupTargetTitles.map((title, i) => (
+                  <Badge key={i} variant="secondary" className="gap-1">
+                    {title}
+                    <button type="button" onClick={() => removeQuickSetupTitle(i)} aria-label={`Remove ${title}`}>
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">What does your typical day look like?</label>
+              <Textarea
+                placeholder="e.g. Meetings with eng and design, roadmap planning, writing specs..."
+                value={quickSetupDailyWork}
+                onChange={(e) => setQuickSetupDailyWork(e.target.value)}
+                rows={3}
+                className="mt-1 resize-none"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Years of experience</label>
+              <Input
+                type="number"
+                min={0}
+                placeholder="e.g. 5"
+                value={quickSetupYears}
+                onChange={(e) => setQuickSetupYears(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setQuickSetupOpen(false)} disabled={quickSetupSaving}>
+                Cancel
+              </Button>
+              <Button onClick={saveQuickSetup} disabled={!canSubmitQuickSetup || quickSetupSaving}>
+                {quickSetupSaving ? 'Saving...' : 'Save & Scan'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Action Bar */}
       <div className="flex items-center justify-between">
         <div>
