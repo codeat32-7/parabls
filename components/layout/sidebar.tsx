@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { 
@@ -45,9 +44,8 @@ export function Sidebar() {
     <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r border-border bg-card">
       <div className="flex h-full flex-col">
         {/* Logo */}
-        <div className="flex h-16 items-center gap-2 border-b border-border px-6">
-          <Image src="/parablr-logo.png" alt="parablr" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span className="text-xl font-semibold">parablr</span>
+        <div className="flex h-16 items-center border-b border-border px-6">
+          <span className="text-2xl font-semibold">parablr</span>
         </div>
 
         {/* Navigation */}
