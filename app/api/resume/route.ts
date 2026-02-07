@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Resume API Endpoint
+// parablr - Resume API Endpoint
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server';

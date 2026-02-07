@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Gemini AI Client
+// parablr - Gemini AI Client
 // ============================================
 
 import { 

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Compass, Mail, CheckCircle2 } from 'lucide-react';
+import Image from 'next/image';
+import { Mail, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
@@ -92,10 +93,8 @@ function VerifyEmailForm() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
       <div className="w-full max-w-md space-y-6 p-6">
         <div className="flex items-center justify-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-            <Compass className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="text-2xl font-semibold">ScoutOne</span>
+          <Image src="/parablr-logo.png" alt="parablr" width={40} height={40} className="h-10 w-10 object-contain" />
+          <span className="text-2xl font-semibold">parablr</span>
         </div>
 
         <Card>

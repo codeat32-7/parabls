@@ -100,7 +100,7 @@ export function EmailVerificationReminder({ userId, email, createdAt }: EmailVer
           <DialogDescription>
             {canSkip
               ? 'Please verify your email address to secure your account and set your password.'
-              : 'You must verify your email address to continue using ScoutOne. This helps keep your account secure.'}
+              : 'You must verify your email address to continue using parablr. This helps keep your account secure.'}
           </DialogDescription>
         </DialogHeader>
         

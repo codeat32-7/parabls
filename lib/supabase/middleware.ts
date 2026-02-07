@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Supabase Middleware Client Helper
+// parablr - Supabase Middleware Client Helper
 // ============================================
 // Helper for creating Supabase client in middleware context
 

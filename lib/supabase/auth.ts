@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Auth Helpers
+// parablr - Auth Helpers
 // ============================================
 
 import { createClient } from './server';

@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Profile API Endpoint
+// parablr - Profile API Endpoint
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server';

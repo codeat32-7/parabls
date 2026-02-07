@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Auth Callback Handler
+// parablr - Auth Callback Handler
 // ============================================
 // Handles email verification and OAuth callbacks from Supabase
 

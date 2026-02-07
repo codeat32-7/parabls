@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Scan Criteria API Endpoint
+// parablr - Scan Criteria API Endpoint
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server';

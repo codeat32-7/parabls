@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { 
   Briefcase, 
   SlidersHorizontal, 
   Send, 
-  FileText,
-  Compass
+  FileText
 } from 'lucide-react';
 
 const navItems = [
@@ -46,10 +46,8 @@ export function Sidebar() {
       <div className="flex h-full flex-col">
         {/* Logo */}
         <div className="flex h-16 items-center gap-2 border-b border-border px-6">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <Compass className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="text-xl font-semibold">ScoutOne</span>
+          <Image src="/parablr-logo.png" alt="parablr" width={32} height={32} className="h-8 w-8 object-contain" />
+          <span className="text-xl font-semibold">parablr</span>
         </div>
 
         {/* Navigation */}

@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Jobs API Endpoint
+// parablr - Jobs API Endpoint
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server';

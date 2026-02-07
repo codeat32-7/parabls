@@ -39,7 +39,7 @@ export function Header() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const pageInfo = pageTitles[pathname] || { title: 'ScoutOne', description: '' };
+  const pageInfo = pageTitles[pathname] || { title: 'parablr', description: '' };
 
   useEffect(() => {
     // Load user profile

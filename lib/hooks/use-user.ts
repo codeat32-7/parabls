@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - User Hook
+// parablr - User Hook
 // ============================================
 
 import { useState, useEffect } from 'react';

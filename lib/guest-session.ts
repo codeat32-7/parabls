@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Guest Session Management
+// parablr - Guest Session Management
 // ============================================
 
 import { ChatMessage } from '@/types';

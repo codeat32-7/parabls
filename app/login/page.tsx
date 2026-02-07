@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Compass } from 'lucide-react';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -134,10 +134,8 @@ function LoginForm() {
       <div className="w-full max-w-md space-y-6 p-6">
         {/* Logo */}
         <div className="flex items-center justify-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-            <Compass className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="text-2xl font-semibold">ScoutOne</span>
+          <Image src="/parablr-logo.png" alt="parablr" width={40} height={40} className="h-10 w-10 object-contain" />
+          <span className="text-2xl font-semibold">parablr</span>
         </div>
 
         <Card>

@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Supabase Admin Client (Service Role)
+// parablr - Supabase Admin Client (Service Role)
 // ============================================
 // Use only in server-side code (API routes, server actions). Bypasses RLS.
 // Never expose SUPABASE_SERVICE_ROLE_KEY to the client.

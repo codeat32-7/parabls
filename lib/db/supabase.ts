@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Supabase Database Functions
+// parablr - Supabase Database Functions
 // ============================================
 
 import { createClient } from '@/lib/supabase/server';

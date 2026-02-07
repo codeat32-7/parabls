@@ -1,8 +1,8 @@
 // ============================================
-// ScoutOne - Application Constants
+// parablr - Application Constants
 // ============================================
 
-export const APP_NAME = 'ScoutOne';
+export const APP_NAME = 'parablr';
 export const APP_DESCRIPTION = 'Your AI job scout - Jobs found for you';
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 

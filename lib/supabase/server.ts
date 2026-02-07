@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Supabase Server Client
+// parablr - Supabase Server Client
 // ============================================
 
 import { createServerClient } from '@supabase/ssr';

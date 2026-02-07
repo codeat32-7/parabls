@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Sign Out API Endpoint
+// parablr - Sign Out API Endpoint
 // ============================================
 
 import { NextRequest, NextResponse } from 'next/server';

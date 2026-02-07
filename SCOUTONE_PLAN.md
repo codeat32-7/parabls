@@ -1,4 +1,4 @@
-# ScoutOne - Project Plan & Status
+# parablr - Project Plan & Status
 
 **Last Updated:** February 2026  
 **Version:** 0.2.0  
@@ -8,7 +8,7 @@
 
 ## 📋 Executive Summary
 
-**ScoutOne** is a conversation-first AI job search platform that eliminates traditional forms. Users chat with an AI assistant (Scout) to build their profile, and the platform automatically finds and scores job opportunities from ATS systems and company career pages.
+**parablr** is a conversation-first AI job search platform that eliminates traditional forms. Users chat with the parablr AI assistant to build their profile, and the platform automatically finds and scores job opportunities from ATS systems and company career pages.
 
 **Core Value Proposition:** Jobs found for you, not searched by you.
 
@@ -116,7 +116,7 @@
 ### 6. Authentication & User Management
 - ✅ **Supabase Auth** (email/password)
 - ✅ **Frictionless account creation**
-  - No modal; account created in background when Scout has name, email, company, role
+  - No modal; account created in background when the assistant has name, email, company, role
   - Auto-generated password; immediate sign-in; redirect to `/jobs` when mandatory search data is collected
   - Profile creation from guest session; service role key for RLS bypass
 - ✅ **Auth pages**

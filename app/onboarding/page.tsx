@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Compass, Send, Loader2 } from 'lucide-react';
+import Image from 'next/image';
+import { Send, Loader2 } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -15,7 +16,7 @@ interface Message {
   content: string;
 }
 
-const INITIAL_MESSAGE = `Hey! I'm Scout, your AI career companion. 👋
+const INITIAL_MESSAGE = `Hey! I'm your parablr assistant—your AI career companion. 👋
 
 I'm here to help you find your next great opportunity. But first, I'd like to understand your background a bit.
 
@@ -128,10 +129,8 @@ Ready to see some opportunities? Let's go! 🚀`,
       <header className="fixed top-0 left-0 right-0 z-50 border-b bg-background/95 backdrop-blur">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-              <Compass className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-xl font-semibold">ScoutOne</span>
+            <Image src="/parablr-logo.png" alt="parablr" width={36} height={36} className="h-9 w-9 object-contain" />
+            <span className="text-xl font-semibold">parablr</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-sm text-muted-foreground">

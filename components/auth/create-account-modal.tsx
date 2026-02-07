@@ -71,7 +71,7 @@ export function CreateAccountModal({
         <DialogHeader>
           <DialogTitle>Create Your Account</DialogTitle>
           <DialogDescription>
-            I have everything I need! Let me set up your ScoutOne account so I can start finding jobs for you.
+            I have everything I need! Let me set up your parablr account so I can start finding jobs for you.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">

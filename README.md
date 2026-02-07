@@ -1,10 +1,10 @@
-# ScoutOne
+# parablr
 
 **Your AI job scout — Jobs found for you.**
 
 > Latest deploy: trigger rebuild
 
-ScoutOne is a conversation-first AI job search platform. Tell us about yourself through a friendly chat, and we'll find opportunities that actually match who you are.
+parablr is a conversation-first AI job search platform. Tell us about yourself through a friendly chat, and we'll find opportunities that actually match who you are.
 
 ## Features
 

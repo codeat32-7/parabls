@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Supabase Client (Browser)
+// parablr - Supabase Client (Browser)
 // ============================================
 
 import { createBrowserClient } from '@supabase/ssr';

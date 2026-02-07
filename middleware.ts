@@ -1,5 +1,5 @@
 // ============================================
-// ScoutOne - Middleware for Route Protection
+// parablr - Middleware for Route Protection
 // ============================================
 // Protects authenticated routes and refreshes Supabase sessions
 

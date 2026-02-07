@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Compass, Loader2 } from 'lucide-react';
+import Image from 'next/image';
+import { Loader2 } from 'lucide-react';
 import { ChatInterface } from '@/components/chat/chat-interface';
 import { ChatMessage } from '@/types';
 import {
@@ -24,7 +25,7 @@ const CHAT_MODEL_STORAGE_KEY = 'scoutone_chat_model';
 /** Max conversation length to control onboarding cost (user + assistant messages). ~12 exchanges. */
 const MAX_ONBOARDING_MESSAGES = 24;
 
-const INITIAL_MESSAGE = `Hey! I'm Scout, your AI job search companion. 👋
+const INITIAL_MESSAGE = `Hey! I'm your parablr assistant—your AI job search companion. 👋
 
 Instead of filling out boring forms, let's just have a conversation. Tell me about yourself — where you work, what you do, what you're looking for.
 
@@ -55,7 +56,7 @@ function sanitizeConversation(messages: ChatMessage[]): ChatMessage[] {
     return { ...msg, content };
   });
   const first = cleaned[0];
-  if (!first || first.role !== 'assistant' || !first.content.includes('Scout')) {
+  if (!first || first.role !== 'assistant' || !first.content.includes('parablr')) {
     return [INITIAL_ASSISTANT_MESSAGE, ...cleaned];
   }
   return cleaned;
@@ -321,10 +322,8 @@ export default function HomePage() {
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <Compass className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <span className="text-lg font-semibold">ScoutOne</span>
+            <Image src="/parablr-logo.png" alt="parablr" width={32} height={32} className="h-8 w-8 object-contain" />
+            <span className="text-lg font-semibold">parablr</span>
           </div>
           <div className="flex items-center gap-3">
             <label htmlFor="chat-model" className="text-sm text-muted-foreground sr-only">
