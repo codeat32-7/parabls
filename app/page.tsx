@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { Loader2 } from 'lucide-react';
 import { ChatInterface } from '@/components/chat/chat-interface';
@@ -70,7 +70,9 @@ export default function HomePage() {
   const [extractedData, setExtractedData] = useState<Record<string, unknown>>({});
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [isRedirectingToPlatform, setIsRedirectingToPlatform] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
   const [chatModel, setChatModel] = useState<string>(ALLOWED_CHAT_MODELS[0].id);
+  const searchParams = useSearchParams();
 
   // Sync chat model from localStorage (avoids hydration mismatch)
   useEffect(() => {
@@ -109,21 +111,29 @@ export default function HomePage() {
     setMessages([INITIAL_ASSISTANT_MESSAGE]);
     setExtractedData({});
     setIsCreatingAccount(false);
+    setAccountError(null);
     const newId = getOrCreateSessionId();
     setSessionId(newId);
   };
 
-  // Check if user is already logged in
+  // Check if user is already logged in; clear stuck "Setting up..." overlay when we landed with ?redirect= but are not signed in
   useEffect(() => {
     const checkAuth = async () => {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         router.push('/jobs');
+        return;
+      }
+      const redirectParam = searchParams.get('redirect');
+      if (redirectParam) {
+        setIsRedirectingToPlatform(false);
+        setIsCreatingAccount(false);
+        setAccountError('We couldn’t sign you in. Please try again or sign in below.');
       }
     };
     checkAuth();
-  }, [router]);
+  }, [router, searchParams]);
 
   const handleSendMessage = async (content: string) => {
     if (!sessionId) return;
@@ -193,6 +203,10 @@ export default function HomePage() {
 
       // Cost control: cap onboarding length — show loading then redirect
       if (finalMessages.length >= MAX_ONBOARDING_MESSAGES) {
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:24msg-cap',message:'24-message cap hit, redirecting to /jobs',data:{finalCount:finalMessages.length},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
+        // #endregion
+        console.log('[parablr] 24-message cap hit, redirecting to /jobs', { finalCount: finalMessages.length });
         setIsRedirectingToPlatform(true);
         setTimeout(() => {
           router.push('/jobs');
@@ -203,9 +217,18 @@ export default function HomePage() {
       // Create account only after we have full onboarding (all questions answered). Never push to login mid-flow.
       const hasFullOnboarding =
         hasRequiredData(updatedExtractedData) && hasMandatorySearchData(updatedExtractedData);
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-decision',message:'Create account decision',data:{readyForAccount,hasFullOnboarding,isCreatingAccount,willCallCreateAccount:!!(readyForAccount&&hasFullOnboarding&&!isCreatingAccount)},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
+      // #endregion
+      console.log('[parablr] create-account decision', { readyForAccount, hasFullOnboarding, isCreatingAccount, willCall: !!(readyForAccount && hasFullOnboarding && !isCreatingAccount) });
       if (readyForAccount && hasFullOnboarding && !isCreatingAccount) {
+        setAccountError(null);
         setIsCreatingAccount(true);
         handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then((success) => {
+          // #region agent log
+          fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-then',message:'Create account silent result',data:{success},timestamp:Date.now(),hypothesisId:'H3,H5'})}).catch(()=>{});
+          // #endregion
+          console.log('[parablr] create-account done', { success });
           if (success) {
             setIsRedirectingToPlatform(true);
             setTimeout(() => {
@@ -244,6 +267,10 @@ export default function HomePage() {
     }
 
     try {
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-request',message:'Calling create-account API',data:{sessionIdPrefix:sessionId.slice(0,12)},timestamp:Date.now(),hypothesisId:'H2,H4'})}).catch(()=>{});
+      // #endregion
+      console.log('[parablr] calling create-account API', { sessionIdPrefix: sessionId.slice(0, 12) });
       const response = await fetch('/api/auth/create-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -256,8 +283,15 @@ export default function HomePage() {
 
       const data = await response.json();
 
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-response',message:'Create-account API response',data:{success:data.success,error:data.error,status:response.status},timestamp:Date.now(),hypothesisId:'H2,H4'})}).catch(()=>{});
+      // #endregion
+      console.log('[parablr] create-account response', { success: data.success, error: data.error, status: response.status });
+
       if (!data.success) {
-        console.error('Account creation failed:', data.error);
+        const msg = data.error || 'Account creation failed.';
+        console.error('Account creation failed:', msg);
+        setAccountError(msg);
         setIsCreatingAccount(false);
         return false;
       }
@@ -268,6 +302,10 @@ export default function HomePage() {
         const temporaryPassword = data.data?.temporaryPassword;
         if (temporaryPassword) {
           const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: temporaryPassword });
+          // #region agent log
+          fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:signin-result',message:'signInWithPassword result',data:{signedIn:!signInError,signInErrorMsg:signInError?.message||null},timestamp:Date.now(),hypothesisId:'H3'})}).catch(()=>{});
+          // #endregion
+          console.log('[parablr] signInWithPassword', { signedIn: !signInError, error: signInError?.message ?? null });
           if (!signInError) {
             signedIn = true;
             if (data.data?.user?.id) {
@@ -277,13 +315,16 @@ export default function HomePage() {
         }
       } catch (signInErr) {
         console.error('Sign in error:', signInErr);
+        setAccountError('Account was created but we couldn’t sign you in. Try signing in with your email below.');
       }
 
       clearGuestSession();
       setIsCreatingAccount(false);
       return signedIn;
     } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Account creation failed. Please try again.';
       console.error('Account creation error:', error);
+      setAccountError(msg);
       setIsCreatingAccount(false);
       return false;
     }
@@ -300,6 +341,21 @@ export default function HomePage() {
           <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
           <p className="text-lg font-medium text-foreground">Setting up your account...</p>
           <p className="text-sm text-muted-foreground">Taking you to your dashboard</p>
+        </div>
+      )}
+
+      {/* Account error banner (e.g. after failed sign-in or redirect back) */}
+      {accountError && (
+        <div className="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <span>{accountError}</span>
+          <button
+            type="button"
+            onClick={() => setAccountError(null)}
+            className="shrink-0 rounded px-2 py-1 text-amber-700 hover:bg-amber-100"
+            aria-label="Dismiss"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
