@@ -94,7 +94,6 @@ export default function JobsPage() {
       setError(null);
       const response = await fetch('/api/jobs');
       const result = await response.json();
-      
       if (result.success) {
         setJobs(result.data || []);
       } else {
@@ -218,10 +217,13 @@ export default function JobsPage() {
     }
   };
 
-  const formatDate = (date: Date | null) => {
-    if (!date) return 'Unknown';
+  const formatDate = (date: Date | string | null) => {
+    if (date == null) return 'Unknown';
+    const d = typeof date === 'string' ? new Date(date) : date;
+    const ts = d.getTime();
+    if (Number.isNaN(ts)) return 'Unknown';
     const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
+    const diffMs = now.getTime() - ts;
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
     
     if (diffDays === 0) return 'Today';
@@ -450,7 +452,7 @@ export default function JobsPage() {
                   </div>
 
                   {/* Skills */}
-                  {job.requiredSkills && job.requiredSkills.length > 0 && (
+                  {Array.isArray(job.requiredSkills) && job.requiredSkills.length > 0 && (
                     <div className="mb-4">
                       <p className="text-xs text-muted-foreground mb-2">Required Skills</p>
                       <div className="flex flex-wrap gap-2">
