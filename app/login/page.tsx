@@ -25,7 +25,8 @@ function LoginForm() {
     // Pre-fill email from query param if present
     const emailParam = searchParams.get('email');
     if (emailParam) {
-      setEmail(emailParam);
+      const id = setTimeout(() => setEmail(emailParam), 0);
+      return () => clearTimeout(id);
     }
   }, [searchParams]);
 
@@ -180,7 +181,7 @@ function LoginForm() {
               </Button>
             </form>
             <div className="mt-4 text-center text-sm text-muted-foreground">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
               <button
                 type="button"
                 onClick={() => router.push('/')}

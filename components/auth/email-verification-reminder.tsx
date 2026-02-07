@@ -107,7 +107,7 @@ export function EmailVerificationReminder({ userId, email, createdAt }: EmailVer
         <div className="space-y-4">
           <div className="bg-muted/50 rounded-lg p-4">
             <p className="text-sm text-muted-foreground">
-              We'll send a verification link to <strong className="text-foreground">{email}</strong>
+              We&apos;ll send a verification link to <strong className="text-foreground">{email}</strong>
             </p>
           </div>
           

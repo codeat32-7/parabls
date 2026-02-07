@@ -29,9 +29,12 @@ export function CreateAccountModal({
 
   useEffect(() => {
     if (open) {
-      setEmail(defaultEmail ?? '');
-      setFullName(defaultName ?? '');
-      setError('');
+      const id = setTimeout(() => {
+        setEmail(defaultEmail ?? '');
+        setFullName(defaultName ?? '');
+        setError('');
+      }, 0);
+      return () => clearTimeout(id);
     }
   }, [open, defaultEmail, defaultName]);
 
@@ -100,7 +103,7 @@ export function CreateAccountModal({
           </div>
           <div className="bg-muted/50 rounded-lg p-3">
             <p className="text-xs text-muted-foreground">
-              We'll create a secure password for you. You can set your own password after verifying your email.
+              We&apos;ll create a secure password for you. You can set your own password after verifying your email.
             </p>
           </div>
           {error && (
