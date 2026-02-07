@@ -57,9 +57,6 @@ export async function middleware(request: NextRequest) {
 
   // Redirect unauthenticated users from protected routes
   if (isProtectedRoute && !user) {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'middleware.ts:redirect-no-user',message:'Redirecting to / - no user on protected route',data:{pathname:request.nextUrl.pathname},timestamp:Date.now(),hypothesisId:'H5'})}).catch(()=>{});
-    // #endregion
     console.log('[parablr] middleware: redirect to / (no user)', { pathname: request.nextUrl.pathname });
     const redirectUrl = new URL('/', request.url);
     redirectUrl.searchParams.set('redirect', request.nextUrl.pathname);

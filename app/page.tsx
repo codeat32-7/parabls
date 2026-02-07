@@ -203,9 +203,6 @@ function HomePageContent() {
 
       // Cost control: cap onboarding length — show loading then redirect
       if (finalMessages.length >= MAX_ONBOARDING_MESSAGES) {
-        // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:24msg-cap',message:'24-message cap hit, redirecting to /jobs',data:{finalCount:finalMessages.length},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
-        // #endregion
         console.log('[parablr] 24-message cap hit, redirecting to /jobs', { finalCount: finalMessages.length });
         setIsRedirectingToPlatform(true);
         setTimeout(() => {
@@ -217,17 +214,11 @@ function HomePageContent() {
       // Create account only after we have full onboarding (all questions answered). Never push to login mid-flow.
       const hasFullOnboarding =
         hasRequiredData(updatedExtractedData) && hasMandatorySearchData(updatedExtractedData);
-      // #region agent log
-      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-decision',message:'Create account decision',data:{readyForAccount,hasFullOnboarding,isCreatingAccount,willCallCreateAccount:!!(readyForAccount&&hasFullOnboarding&&!isCreatingAccount)},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
-      // #endregion
       console.log('[parablr] create-account decision', { readyForAccount, hasFullOnboarding, isCreatingAccount, willCall: !!(readyForAccount && hasFullOnboarding && !isCreatingAccount) });
       if (readyForAccount && hasFullOnboarding && !isCreatingAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
         handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then((success) => {
-          // #region agent log
-          fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-then',message:'Create account silent result',data:{success},timestamp:Date.now(),hypothesisId:'H3,H5'})}).catch(()=>{});
-          // #endregion
           console.log('[parablr] create-account done', { success });
           if (success) {
             setIsRedirectingToPlatform(true);
@@ -267,9 +258,6 @@ function HomePageContent() {
     }
 
     try {
-      // #region agent log
-      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-request',message:'Calling create-account API',data:{sessionIdPrefix:sessionId.slice(0,12)},timestamp:Date.now(),hypothesisId:'H2,H4'})}).catch(()=>{});
-      // #endregion
       console.log('[parablr] calling create-account API', { sessionIdPrefix: sessionId.slice(0, 12) });
       const response = await fetch('/api/auth/create-account', {
         method: 'POST',
@@ -283,9 +271,6 @@ function HomePageContent() {
 
       const data = await response.json();
 
-      // #region agent log
-      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:create-account-response',message:'Create-account API response',data:{success:data.success,error:data.error,status:response.status},timestamp:Date.now(),hypothesisId:'H2,H4'})}).catch(()=>{});
-      // #endregion
       console.log('[parablr] create-account response', { success: data.success, error: data.error, status: response.status });
 
       if (!data.success) {
@@ -302,9 +287,6 @@ function HomePageContent() {
         const temporaryPassword = data.data?.temporaryPassword;
         if (temporaryPassword) {
           const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: temporaryPassword });
-          // #region agent log
-          fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/page.tsx:signin-result',message:'signInWithPassword result',data:{signedIn:!signInError,signInErrorMsg:signInError?.message||null},timestamp:Date.now(),hypothesisId:'H3'})}).catch(()=>{});
-          // #endregion
           console.log('[parablr] signInWithPassword', { signedIn: !signInError, error: signInError?.message ?? null });
           if (!signInError) {
             signedIn = true;
