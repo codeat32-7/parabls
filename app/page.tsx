@@ -205,12 +205,14 @@ export default function HomePage() {
         hasRequiredData(updatedExtractedData) && hasMandatorySearchData(updatedExtractedData);
       if (readyForAccount && hasFullOnboarding && !isCreatingAccount) {
         setIsCreatingAccount(true);
-        handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then(() => {
-          setIsRedirectingToPlatform(true);
-          setTimeout(() => {
-            router.push('/jobs');
-            router.refresh();
-          }, 1200);
+        handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then((success) => {
+          if (success) {
+            setIsRedirectingToPlatform(true);
+            setTimeout(() => {
+              router.push('/jobs');
+              router.refresh();
+            }, 1200);
+          }
         });
       }
     } catch (err) {
@@ -233,16 +235,15 @@ export default function HomePage() {
     }
   };
 
-  // Silent account creation - continues conversation, doesn't redirect immediately
-  const handleCreateAccountSilently = async (email: string, fullName: string): Promise<void> => {
+  // Silent account creation - returns true only when account was created and user signed in
+  const handleCreateAccountSilently = async (email: string, fullName: string): Promise<boolean> => {
     if (!sessionId) {
       console.error('Session ID is required');
       setIsCreatingAccount(false);
-      return;
+      return false;
     }
 
     try {
-      // Call API to create account and map guest session (password will be auto-generated)
       const response = await fetch('/api/auth/create-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -258,39 +259,33 @@ export default function HomePage() {
       if (!data.success) {
         console.error('Account creation failed:', data.error);
         setIsCreatingAccount(false);
-        return;
+        return false;
       }
 
-      // Sign in with auto-generated password silently
+      let signedIn = false;
       try {
         const supabase = createClient();
         const temporaryPassword = data.data?.temporaryPassword;
-        
         if (temporaryPassword) {
-          const { error: signInError } = await supabase.auth.signInWithPassword({ 
-            email, 
-            password: temporaryPassword 
-          });
-          
+          const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: temporaryPassword });
           if (!signInError) {
-            // Successfully signed in - store creation time for verification reminder
+            signedIn = true;
             if (data.data?.user?.id) {
               localStorage.setItem(`user_created_at_${data.data.user.id}`, new Date().toISOString());
             }
-            // Don't redirect yet - let conversation continue
-            // User will be redirected to /jobs when they navigate or after collecting mandatory data
           }
         }
       } catch (signInErr) {
         console.error('Sign in error:', signInErr);
       }
-      
-      // Clear guest session but keep conversation going
+
       clearGuestSession();
       setIsCreatingAccount(false);
+      return signedIn;
     } catch (error) {
       console.error('Account creation error:', error);
       setIsCreatingAccount(false);
+      return false;
     }
   };
 
