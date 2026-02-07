@@ -200,6 +200,22 @@
 
 ---
 
+## 🔍 Job Discovery Approach (Revised)
+
+**Primary: seed companies first**
+- We **seed the company list** first: a curated set of companies, each with ATS identifiers (e.g. Greenhouse board token, Workable account name, Lever site id). Companies are stored in `companies` with `ats_type` and `ats_identifier`.
+- We **scan jobs from those companies** using their public ATS APIs (Greenhouse, Workable, Lever). No search API or Google Jobs scraping required for the main flow—fully compliant with [RESEARCH.md](./RESEARCH.md).
+- **Flow:** Seed companies (ATS type + identifier) → Sync jobs from each company’s ATS board → Jobs linked to `company_id` → Match and rank jobs by user profile/criteria.
+- Company name and career page URL can be filled or updated from the ATS when we sync.
+
+**Optional later: search-based discovery**
+- Add **session-scoped** discovery via a search API (URLs only): get links → detect ATS from URL → fetch jobs for that user only; do not persist those jobs into the central DB. See RESEARCH.md.
+
+**Optional later: company-based curation**
+- **"Preferable companies"** (e.g. tab on Criteria page): user can tag preferred companies from the seeded set, or add a company (name/URL) with verification. Use as an extra filter/signal (boost or filter) on top of criteria matching.
+
+---
+
 ## 📋 What's Left to Build (Roadmap)
 
 ### Phase 0: Story-Based Criteria & Onboarding ✅
@@ -208,19 +224,17 @@
 - [x] **Edit-by-chat** — Multi-turn edit endpoint; intent → criteria updates → refreshed summaries.
 - [x] **Optional signals** — Compensation, riskAppetite in summaries; locations merge + normalize.
 
-### Phase 1: Core Job Discovery (Next)
-- [ ] **ATS Adapters**
-  - Greenhouse API integration
-  - Lever API integration
-  - Generic career page scraper
-- [ ] **Company Database**
-  - Seed companies by sector
-  - Company search/browse
-  - "Follow company" functionality
-- [ ] **Job Scanning**
-  - Background job scanning (cron or queue)
-  - Match jobs against user criteria
-  - Store jobs in `jobs` table
+### Phase 1: Job Discovery — Seed Companies First (Next)
+
+**Legal & compliance:** See **[RESEARCH.md](./RESEARCH.md)**. With seed-companies-first we use only **direct ATS board sync** (Greenhouse, Workable, Lever public APIs)—no search API or Google Jobs scraping required for the main flow.
+
+- [x] **Seed companies (Greenhouse)**
+  - Seed data: `data/greenhouse-board-tokens.json` (starter list ~30 tokens). Seed script: `npm run seed:greenhouse` (writes to `companies` with `ats_type`, `ats_identifier`). Sync reads board list from DB first via `getCompaniesByAtsType('greenhouse')`; falls back to `boards.ts` / env if no seeded companies.
+- [x] **Scan jobs from seeded companies (Greenhouse)**
+  - POST `/api/jobs` runs `syncGreenhouseJobs()`: gets tokens from DB (or fallback), fetches board + jobs from Greenhouse API, upserts `companies` and `jobs`. Jobs page "Scan Jobs" button triggers this. Workable still uses env list.
+- [ ] **Match and rank**
+  - Match and rank jobs per user using profile/criteria (roles, location, work mode, etc.). Later: AI fit scoring (Phase 2).
+- [ ] **(Optional later)** Search-based URL discovery for session-scoped results only (per RESEARCH.md); do not persist search-derived jobs to DB.
 
 ### Phase 2: AI Fit Scoring
 - [ ] **Fit Analysis**
@@ -266,6 +280,12 @@
   - Company hiring trends
   - Role availability by sector
   - Salary insights (if available)
+
+### Later: Company-Based Curation (Optional)
+- [ ] **"Preferable companies" (e.g. tab on Criteria page)**
+  - User can **tag** companies they prefer from the seeded set (or from jobs they’ve seen)
+  - User can **add** a company (e.g. by name or URL); we **verify** (domain/URL or public data) before adding
+  - Use preferred companies as an extra filter/signal in job matching (boost or filter)
 
 ### Later: Onboarding & UX refinements
 - [ ] **Adaptive onboarding and scan-time questions**
@@ -386,7 +406,7 @@ parablr/
 
 ### Relationships
 - `profiles` ← `conversations`, `scan_criteria`, `user_jobs`, `resumes`
-- `companies` ← `jobs`, `user_companies`
+- `companies` — seeded first (ATS type + identifier); `jobs` → `companies`; `user_companies` → `companies`
 - `jobs` ← `user_jobs`, `outreach`
 
 ---
@@ -412,19 +432,10 @@ parablr/
 
 ## 📝 Next Immediate Steps
 
-### Priority 1: Job Discovery
-1. **Seed company database**
-   - Add 50-100 companies by sector
-   - Include ATS type (Greenhouse, Lever, custom)
-   - Add career page URLs
-2. **Build ATS adapters**
-   - Greenhouse API client
-   - Lever API client
-   - Generic scraper for career pages
-3. **Job scanning service**
-   - Background job to scan companies
-   - Store jobs in `jobs` table
-   - Match against user criteria
+### Priority 1: Seed companies first, then job discovery
+1. **Seed companies** — Persist companies to scan (ATS type + identifier); optionally name/career URL from config or filled from ATS on sync
+2. **Scan jobs from seeded companies** — Run Greenhouse/Workable (and later Lever) sync per company; upsert jobs with `company_id`
+3. **Match per user** — Filter/rank jobs for each user using profile and criteria (and later fit scoring)
 
 ### Priority 2: Fit Scoring
 1. **Wire up Gemini fit analysis**

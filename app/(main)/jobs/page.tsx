@@ -151,10 +151,19 @@ export default function JobsPage() {
 
   const runScan = async () => {
     setIsScanning(true);
-    // TODO: Implement actual job scanning
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setIsScanning(false);
-    loadJobs();
+    try {
+      const res = await fetch('/api/jobs', { method: 'POST' });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || 'Scan failed');
+      }
+    } catch (err) {
+      setError('Failed to scan jobs');
+      console.error(err);
+    } finally {
+      setIsScanning(false);
+      loadJobs();
+    }
   };
 
   const handleScan = async () => {

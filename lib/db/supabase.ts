@@ -3,6 +3,7 @@
 // ============================================
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   UserProfile,
   ScanCriteria,
@@ -255,6 +256,27 @@ export async function getCompanies(): Promise<Company[]> {
   }));
 }
 
+/**
+ * Get companies by ATS type for sync. Returns id and atsIdentifier only; filters out null identifiers.
+ */
+export async function getCompaniesByAtsType(
+  atsType: string
+): Promise<{ id: string; atsIdentifier: string }[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('companies')
+    .select('id, ats_identifier')
+    .eq('ats_type', atsType);
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data
+    .filter((row): row is { id: string; ats_identifier: string } => row.ats_identifier != null)
+    .map((row) => ({ id: row.id, atsIdentifier: row.ats_identifier }));
+}
+
 export async function getCompanyById(id: string): Promise<Company | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -316,6 +338,84 @@ export async function addCompany(company: Omit<Company, 'id' | 'createdAt'>): Pr
     throw error;
   }
 
+  return getCompanyById(data.id) as Promise<Company>;
+}
+
+export async function getCompanyByAtsIdentifier(
+  atsType: string,
+  atsIdentifier: string
+): Promise<Company | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('companies')
+    .select('*')
+    .eq('ats_type', atsType)
+    .eq('ats_identifier', atsIdentifier)
+    .single();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    sectors: data.sectors || [],
+    hqLocation: data.hq_location,
+    stage: data.stage as Company['stage'],
+    employeeRange: data.employee_range,
+    atsType: data.ats_type as Company['atsType'],
+    atsIdentifier: data.ats_identifier,
+    careerPageUrl: data.career_page_url,
+    logoUrl: data.logo_url,
+    linkedinUrl: data.linkedin_url,
+    glassdoorUrl: data.glassdoor_url,
+    addedBy: data.added_by as Company['addedBy'],
+    lastScannedAt: data.last_scanned_at ? new Date(data.last_scanned_at) : null,
+    jobCount: data.job_count || 0,
+    createdAt: new Date(data.created_at),
+  };
+}
+
+/** Get or create company by ATS identifier. Uses admin for insert/update. */
+export async function upsertCompanyByAts(
+  atsType: string,
+  atsIdentifier: string,
+  payload: { name: string; slug?: string; careerPageUrl?: string }
+): Promise<Company> {
+  const existing = await getCompanyByAtsIdentifier(atsType, atsIdentifier);
+  const slug = payload.slug ?? `${atsType}-${atsIdentifier}`.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  const careerPageUrl = payload.careerPageUrl ?? (atsType === 'greenhouse' ? `https://boards.greenhouse.io/${atsIdentifier}` : null);
+
+  const supabase = createAdminClient();
+  if (existing) {
+    await supabase
+      .from('companies')
+      .update({
+        name: payload.name,
+        last_scanned_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id);
+    return getCompanyById(existing.id) as Promise<Company>;
+  }
+
+  const { data, error } = await supabase
+    .from('companies')
+    .insert({
+      name: payload.name,
+      slug,
+      ats_type: atsType,
+      ats_identifier: atsIdentifier,
+      career_page_url: careerPageUrl,
+      added_by: 'auto',
+      job_count: 0,
+    })
+    .select('id')
+    .single();
+
+  if (error) throw error;
   return getCompanyById(data.id) as Promise<Company>;
 }
 
@@ -385,6 +485,33 @@ export async function addJobs(jobs: Omit<Job, 'id' | 'scrapedAt'>[]): Promise<Jo
   }
 
   return getJobs();
+}
+
+/** Upsert jobs by (company_id, external_id). Uses admin client for RLS bypass. */
+export async function upsertJobs(jobs: Omit<Job, 'id' | 'scrapedAt'>[]): Promise<void> {
+  if (jobs.length === 0) return;
+  const supabase = createAdminClient();
+  const rows = jobs.map((j) => ({
+    company_id: j.companyId,
+    external_id: j.externalId,
+    title: j.title,
+    description: j.description,
+    location: j.location,
+    work_mode: j.workMode,
+    department: j.department,
+    seniority_level: j.seniorityLevel,
+    required_skills: j.requiredSkills,
+    nice_to_have_skills: j.niceToHaveSkills,
+    responsibilities: j.responsibilities,
+    salary_range: j.salaryRange,
+    external_url: j.externalUrl,
+    source: j.source,
+    posted_at: j.postedAt?.toISOString() ?? null,
+  }));
+  const { error } = await supabase
+    .from('jobs')
+    .upsert(rows, { onConflict: 'company_id,external_id', ignoreDuplicates: false });
+  if (error) throw error;
 }
 
 // ============================================
