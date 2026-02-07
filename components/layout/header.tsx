@@ -12,7 +12,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Bell, Search, LogOut, User, Settings } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Bell, Search, LogOut, User, Settings, Lock } from 'lucide-react';
 import { UserProfile } from '@/types';
 
 const pageTitles: Record<string, { title: string; description: string }> = {
@@ -39,6 +47,7 @@ export function Header() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
   const pageInfo = pageTitles[pathname] || { title: 'parablr', description: '' };
 
   useEffect(() => {
@@ -60,7 +69,16 @@ export function Header() {
     loadProfile();
   }, []);
 
-  const handleSignOut = async () => {
+  const handleSignOutClick = () => {
+    if (profile && profile.passwordSetByUser === false) {
+      setShowPasswordPrompt(true);
+    } else {
+      doSignOut();
+    }
+  };
+
+  const doSignOut = async () => {
+    setShowPasswordPrompt(false);
     try {
       const response = await fetch('/api/auth/signout', { method: 'POST' });
       if (response.ok) {
@@ -70,6 +88,11 @@ export function Header() {
     } catch (error) {
       console.error('Failed to sign out:', error);
     }
+  };
+
+  const handleSetPasswordThenStay = () => {
+    setShowPasswordPrompt(false);
+    router.push('/reset-password');
   };
 
   const getInitials = () => {
@@ -131,13 +154,37 @@ export function Header() {
               <span>Settings</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut}>
+            <DropdownMenuItem onClick={handleSignOutClick}>
               <LogOut className="mr-2 h-4 w-4" />
               <span>Sign Out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <Dialog open={showPasswordPrompt} onOpenChange={setShowPasswordPrompt}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="h-5 w-5" />
+              Set your password first?
+            </DialogTitle>
+            <DialogDescription>
+              You haven&apos;t set your own password yet. If you sign out, you&apos;ll need to use
+              &quot;Set your password&quot; on the login page to get a link sent to your email. Set
+              it now so you can sign in again anytime.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex gap-2 sm:gap-0">
+            <Button variant="outline" onClick={handleSetPasswordThenStay}>
+              Set password
+            </Button>
+            <Button variant="ghost" onClick={doSignOut}>
+              Sign out anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

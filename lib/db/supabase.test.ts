@@ -19,6 +19,7 @@ function mockProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     workModePrefs: [],
     riskAppetite: null,
     onboardingComplete: false,
+    passwordSetByUser: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,

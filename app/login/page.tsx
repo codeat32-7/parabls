@@ -7,6 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { createClient } from '@/lib/supabase/client';
 
 // Force dynamic rendering because we use useSearchParams()
@@ -20,6 +28,11 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
+  const [showSetPassword, setShowSetPassword] = useState(false);
+  const [setPasswordEmail, setSetPasswordEmail] = useState('');
+  const [setPasswordSending, setSetPasswordSending] = useState(false);
+  const [setPasswordSent, setSetPasswordSent] = useState(false);
+  const [setPasswordMessage, setSetPasswordMessage] = useState('');
 
   useEffect(() => {
     // Pre-fill email from query param if present
@@ -115,6 +128,53 @@ function LoginForm() {
     }
   };
 
+  const openSetPasswordDialog = () => {
+    setSetPasswordEmail(email);
+    setSetPasswordSent(false);
+    setSetPasswordMessage('');
+    setShowSetPassword(true);
+  };
+
+  const handleSendSetPasswordLink = async () => {
+    const toSend = setPasswordEmail.trim();
+    if (!toSend) return;
+    setSetPasswordSending(true);
+    setSetPasswordMessage('');
+    try {
+      const checkRes = await fetch('/api/auth/check-password-set', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: toSend }),
+      });
+      const checkData = checkRes.ok ? await checkRes.json() : null;
+      const passwordSet = checkData?.passwordSet ?? false;
+
+      const supabase = createClient();
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const redirectTo = `${origin || (process.env.NEXT_PUBLIC_APP_URL ?? '')}/login?redirect=/reset-password`;
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(toSend, {
+        redirectTo,
+      });
+
+      if (resetError) {
+        setSetPasswordMessage(resetError.message || 'Failed to send link.');
+        setSetPasswordSending(false);
+        return;
+      }
+
+      setSetPasswordSent(true);
+      setSetPasswordMessage(
+        passwordSet
+          ? 'Check your email for the link to set your password.'
+          : "We've sent you a link to set your password. You haven't set one yet—check your email."
+      );
+    } catch {
+      setSetPasswordMessage('Something went wrong. Please try again.');
+    } finally {
+      setSetPasswordSending(false);
+    }
+  };
+
   if (isVerifying) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
@@ -180,19 +240,76 @@ function LoginForm() {
                 {isLoading ? 'Signing in...' : 'Sign In'}
               </Button>
             </form>
-            <div className="mt-4 text-center text-sm text-muted-foreground">
-              Don&apos;t have an account?{' '}
-              <button
-                type="button"
-                onClick={() => router.push('/')}
-                className="text-primary hover:underline"
-              >
-                Start a conversation
-              </button>
+            <div className="mt-4 space-y-2 text-center text-sm text-muted-foreground">
+              <p>
+                Don&apos;t have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => router.push('/')}
+                  className="text-primary hover:underline"
+                >
+                  Start a conversation
+                </button>
+              </p>
+              <p>
+                <button
+                  type="button"
+                  onClick={openSetPasswordDialog}
+                  className="text-primary hover:underline"
+                >
+                  Set your password
+                </button>
+                {' '}(e.g. first-time or forgot)
+              </p>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={showSetPassword} onOpenChange={setShowSetPassword}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Set your password</DialogTitle>
+            <DialogDescription>
+              Enter your email and we&apos;ll send you a link to set or reset your password. Use this
+              if you signed up but haven&apos;t set a password yet, or forgot it.
+            </DialogDescription>
+          </DialogHeader>
+          {!setPasswordSent ? (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="set-password-email">Email</Label>
+                <Input
+                  id="set-password-email"
+                  type="email"
+                  value={setPasswordEmail}
+                  onChange={(e) => setSetPasswordEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  disabled={setPasswordSending}
+                />
+              </div>
+              {setPasswordMessage && (
+                <p className="text-sm text-destructive">{setPasswordMessage}</p>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setShowSetPassword(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSendSetPasswordLink} disabled={setPasswordSending}>
+                  {setPasswordSending ? 'Sending...' : 'Send link'}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">{setPasswordMessage}</p>
+              <DialogFooter>
+                <Button onClick={() => setShowSetPassword(false)}>OK</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

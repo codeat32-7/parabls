@@ -22,6 +22,8 @@ export interface UserProfile {
   workModePrefs: WorkMode[];
   riskAppetite: RiskAppetite | null;
   onboardingComplete: boolean;
+  /** True after user sets password via reset-password flow; false for new accounts using temp password */
+  passwordSetByUser: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -75,8 +75,15 @@ function ResetPasswordForm() {
         throw updateError;
       }
 
+      // Mark that user has set their own password (so sign-out prompt won't show)
+      await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passwordSetByUser: true }),
+      });
+
       setSuccess(true);
-      
+
       // Redirect to jobs page after 2 seconds
       setTimeout(() => {
         router.push('/jobs');

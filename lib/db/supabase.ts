@@ -62,6 +62,7 @@ export async function getProfile(userId?: string): Promise<UserProfile | null> {
     workModePrefs: data.work_mode_prefs as UserProfile['workModePrefs'],
     riskAppetite: data.risk_appetite as UserProfile['riskAppetite'],
     onboardingComplete: data.onboarding_complete || false,
+    passwordSetByUser: data.password_set_by_user ?? false,
     createdAt: new Date(data.created_at),
     updatedAt: new Date(data.updated_at),
   };
@@ -92,7 +93,8 @@ export async function updateProfile(
   if (updates.workModePrefs !== undefined) updateData.work_mode_prefs = updates.workModePrefs;
   if (updates.riskAppetite !== undefined) updateData.risk_appetite = updates.riskAppetite;
   if (updates.onboardingComplete !== undefined) updateData.onboarding_complete = updates.onboardingComplete;
-  
+  if (updates.passwordSetByUser !== undefined) updateData.password_set_by_user = updates.passwordSetByUser;
+
   updateData.updated_at = new Date().toISOString();
 
   const { error } = await supabase

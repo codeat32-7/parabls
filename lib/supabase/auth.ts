@@ -139,6 +139,7 @@ export async function createProfileFromGuestSession(
     work_mode_prefs: (guestSessionData.workModePrefs as string[]) || [],
     risk_appetite: guestSessionData.riskAppetite as string | null,
     onboarding_complete: true,
+    password_set_by_user: false,
   };
 
   const { data, error } = await supabase
