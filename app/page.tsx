@@ -264,24 +264,23 @@ function HomePageContent() {
       }
 
       // Create account when we have at least name + email and AI says ready. Rest can be added on platform when they scan.
-      const canCreateAccount = hasMinimalDataForAccount(updatedExtractedData);
+      const rawEmail = String(updatedExtractedData.email ?? '').trim().replace(/\s+/g, '');
+      const rawName = String(updatedExtractedData.name ?? '').trim();
+      const email = rawEmail;
+      const fullName = rawName || 'User';
+      const canCreateAccount = hasMinimalDataForAccount(updatedExtractedData) && email.includes('@') && fullName.length > 0;
       console.log('[parablr] create-account decision', { readyForAccount, canCreateAccount, isCreatingAccount, willCall: !!(readyForAccount && canCreateAccount && !isCreatingAccount) });
       if (readyForAccount && canCreateAccount && !isCreatingAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
-        const rawEmail = String(updatedExtractedData.email ?? '').trim();
-        const rawName = String(updatedExtractedData.name ?? '').trim();
-        const email = rawEmail.replace(/\s+/g, ''); // e.g. "i n b a r a j b 91 + josh@gmail.com" → valid
-        const fullName = rawName || 'User';
-        handleCreateAccountSilently(email, fullName)
+        handleCreateAccountSilently(email, fullName, { conversation: finalMessages, extractedData: updatedExtractedData })
           .then((success) => {
             console.log('[parablr] create-account done', { success });
             if (success) {
               setIsRedirectingToPlatform(true);
-              // Full page nav so session cookie is sent and dashboard loads with auth
               setTimeout(() => {
                 window.location.href = '/jobs?welcome=1';
-              }, 800);
+              }, 500);
             }
           })
           .catch((err) => {
@@ -319,8 +318,13 @@ function HomePageContent() {
 
   const CREATE_ACCOUNT_TIMEOUT_MS = 28_000;
 
-  // Silent account creation - returns true only when account was created and user signed in
-  const handleCreateAccountSilently = async (email: string, fullName: string): Promise<boolean> => {
+  // Silent account creation - returns true only when account was created and user signed in.
+  // If sessionPayload is provided and API returns 404, re-saves session and retries once.
+  const handleCreateAccountSilently = async (
+    email: string,
+    fullName: string,
+    sessionPayload?: { conversation: ChatMessage[]; extractedData: Record<string, unknown> }
+  ): Promise<boolean> => {
     if (!sessionId) {
       console.error('Session ID is required');
       setIsCreatingAccount(false);
@@ -330,23 +334,37 @@ function HomePageContent() {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), CREATE_ACCOUNT_TIMEOUT_MS);
 
-    try {
-      console.log('[parablr] calling create-account API', { sessionIdPrefix: sessionId.slice(0, 12) });
-      const response = await fetch('/api/auth/create-account', {
+    const doCreate = async (): Promise<Response> => {
+      return fetch('/api/auth/create-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          fullName,
-          sessionId,
-        }),
+        body: JSON.stringify({ email, fullName, sessionId }),
         signal: controller.signal,
       });
+    };
 
+    try {
+      console.log('[parablr] calling create-account API', { sessionIdPrefix: sessionId.slice(0, 12) });
+      let response = await doCreate();
       clearTimeout(timeoutId);
 
-      const data = await response.json();
+      // On 404, re-save guest session and retry once if we have payload
+      if (response.status === 404 && sessionPayload) {
+        console.log('[parablr] create-account 404, re-saving session and retrying once');
+        setAccountError('One moment, retrying...');
+        try {
+          await saveGuestSessionRemote(sessionId, sessionPayload.conversation, sessionPayload.extractedData);
+          await new Promise((r) => setTimeout(r, 600));
+          response = await doCreate();
+        } catch (retryErr) {
+          console.error('Retry save failed', retryErr);
+          setAccountError("We couldn't find your conversation. Send another message or refresh and try again.");
+          setIsCreatingAccount(false);
+          return false;
+        }
+      }
 
+      const data = await response.json();
       console.log('[parablr] create-account response', { success: data.success, error: data.error, status: response.status });
 
       if (!data.success) {
@@ -412,23 +430,23 @@ function HomePageContent() {
           <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
           <p className="text-lg font-medium text-foreground">Setting up your account...</p>
           <p className="text-sm text-muted-foreground">Taking you to your dashboard</p>
+          <div className="mt-4 flex flex-col items-center gap-2">
+            <p className="text-xs text-muted-foreground">If you’re not redirected in a few seconds:</p>
+            <Button
+              variant="default"
+              onClick={() => { setRedirectStuck(false); setAccountError(null); window.location.href = '/jobs?welcome=1'; }}
+            >
+              Go to dashboard
+            </Button>
+          </div>
           {redirectStuck && (
-            <div className="mt-4 flex flex-col items-center gap-2">
-              <p className="text-sm text-muted-foreground">Taking a while?</p>
-              <Button
-                onClick={() => { setRedirectStuck(false); setAccountError(null); window.location.href = '/jobs'; }}
-                variant="default"
-              >
-                Go to dashboard
-              </Button>
-              <button
-                type="button"
-                onClick={() => { setIsRedirectingToPlatform(false); setRedirectStuck(false); }}
-                className="text-sm text-muted-foreground underline underline-offset-2"
-              >
-                Stay on this page
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => { setIsRedirectingToPlatform(false); setRedirectStuck(false); }}
+              className="text-sm text-muted-foreground underline underline-offset-2 mt-2"
+            >
+              Stay on this page
+            </button>
           )}
         </div>
       )}
