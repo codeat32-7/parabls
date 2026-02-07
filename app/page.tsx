@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { ChatInterface } from '@/components/chat/chat-interface';
 import { ChatMessage } from '@/types';
 import {
@@ -26,11 +27,11 @@ const MAX_ONBOARDING_MESSAGES = 24;
 
 const INITIAL_MESSAGE = `Hey! I'm your parablr assistant—your AI job search companion. 👋
 
-Instead of filling out boring forms, let's just have a conversation. Tell me about yourself — where you work, what you do, what you're looking for.
+Instead of filling out boring forms, let's just have a conversation. I'll need your name and email to set up your account, and then tell me about yourself — where you work, what you do, what you're looking for.
 
 I'll listen, understand, and then find jobs that actually match who you are.
 
-Ready to start? Tell me a bit about yourself!`;
+Ready to start? What's your name?`;
 
 const INITIAL_ASSISTANT_MESSAGE: ChatMessage = {
   id: '1',
@@ -69,6 +70,7 @@ function HomePageContent() {
   const [extractedData, setExtractedData] = useState<Record<string, unknown>>({});
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [isRedirectingToPlatform, setIsRedirectingToPlatform] = useState(false);
+  const [redirectStuck, setRedirectStuck] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [chatModel, setChatModel] = useState<string>(ALLOWED_CHAT_MODELS[0].id);
   const searchParams = useSearchParams();
@@ -115,23 +117,54 @@ function HomePageContent() {
     setSessionId(newId);
   };
 
+  // If we're stuck on "Setting up your account" for too long, show a way out
+  useEffect(() => {
+    if (!isRedirectingToPlatform) {
+      setRedirectStuck(false);
+      return;
+    }
+    const t = setTimeout(() => setRedirectStuck(true), 15_000);
+    return () => clearTimeout(t);
+  }, [isRedirectingToPlatform]);
+
   // Check if user is already logged in; clear stuck "Setting up..." overlay when we landed with ?redirect= but are not signed in
   useEffect(() => {
+    const redirectParam = searchParams.get('redirect');
+    const timeoutMs = 5000;
+    const timeoutId = redirectParam
+      ? setTimeout(() => {
+          setIsRedirectingToPlatform(false);
+          setIsCreatingAccount(false);
+          setAccountError('Taking longer than usual. Try signing in below or refresh the page.');
+        }, timeoutMs)
+      : undefined;
+
     const checkAuth = async () => {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        router.push('/jobs');
-        return;
-      }
-      const redirectParam = searchParams.get('redirect');
-      if (redirectParam) {
-        setIsRedirectingToPlatform(false);
-        setIsCreatingAccount(false);
-        setAccountError('We couldn’t sign you in. Please try again or sign in below.');
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          if (timeoutId) clearTimeout(timeoutId);
+          window.location.href = redirectParam && redirectParam.startsWith('/') ? redirectParam : '/jobs';
+          return;
+        }
+        if (redirectParam) {
+          if (timeoutId) clearTimeout(timeoutId);
+          setIsRedirectingToPlatform(false);
+          setIsCreatingAccount(false);
+          setAccountError('We couldn’t sign you in. Please try again or sign in below.');
+        }
+      } catch {
+        if (redirectParam) {
+          if (timeoutId) clearTimeout(timeoutId);
+          setIsRedirectingToPlatform(false);
+          setIsCreatingAccount(false);
+          setAccountError('We couldn’t sign you in. Please try again or sign in below.');
+        }
       }
     };
     checkAuth();
+    return () => { if (timeoutId) clearTimeout(timeoutId); };
   }, [router, searchParams]);
 
   const handleSendMessage = async (content: string) => {
@@ -209,7 +242,16 @@ function HomePageContent() {
         extractedData: updatedExtractedData,
       };
       saveGuestSessionLocal(sessionData);
-      await saveGuestSessionRemote(sessionId, finalMessages, updatedExtractedData);
+      try {
+        await saveGuestSessionRemote(sessionId, finalMessages, updatedExtractedData);
+      } catch (saveErr) {
+        setMessages((prev) => [...prev, { id: `msg-${Date.now() + 1}`, role: 'assistant', content: saveErr instanceof Error ? saveErr.message : 'Failed to save. Please try again.', timestamp: new Date() }]);
+        setIsLoading(false);
+        return;
+      }
+
+      // Short delay so DB write is visible to create-account (serverless / replication)
+      await new Promise((r) => setTimeout(r, 400));
 
       // Cost control: cap onboarding length — show loading then redirect
       if (finalMessages.length >= MAX_ONBOARDING_MESSAGES) {
@@ -227,15 +269,19 @@ function HomePageContent() {
       if (readyForAccount && canCreateAccount && !isCreatingAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
-        handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string)
+        const rawEmail = String(updatedExtractedData.email ?? '').trim();
+        const rawName = String(updatedExtractedData.name ?? '').trim();
+        const email = rawEmail.replace(/\s+/g, ''); // e.g. "i n b a r a j b 91 + josh@gmail.com" → valid
+        const fullName = rawName || 'User';
+        handleCreateAccountSilently(email, fullName)
           .then((success) => {
             console.log('[parablr] create-account done', { success });
             if (success) {
               setIsRedirectingToPlatform(true);
+              // Full page nav so session cookie is sent and dashboard loads with auth
               setTimeout(() => {
-                router.push('/jobs');
-                router.refresh();
-              }, 1200);
+                window.location.href = '/jobs?welcome=1';
+              }, 800);
             }
           })
           .catch((err) => {
@@ -304,8 +350,15 @@ function HomePageContent() {
       console.log('[parablr] create-account response', { success: data.success, error: data.error, status: response.status });
 
       if (!data.success) {
-        const msg = data.error || 'Account creation failed.';
-        console.error('Account creation failed:', msg);
+        const raw = data.error || 'Account creation failed.';
+        const isSessionNotFound = response.status === 404 || /session not found|expired/i.test(String(raw));
+        const isAlreadyRegistered = /already registered|already exists|user already/i.test(String(raw));
+        const msg = isSessionNotFound
+          ? "We couldn't find your conversation. Please try again in a moment—send another message or refresh the page and try again."
+          : isAlreadyRegistered
+            ? 'An account with this email already exists. Please sign in below.'
+            : raw;
+        console.error('Account creation failed:', raw);
         setAccountError(msg);
         setIsCreatingAccount(false);
         return false;
@@ -359,6 +412,24 @@ function HomePageContent() {
           <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
           <p className="text-lg font-medium text-foreground">Setting up your account...</p>
           <p className="text-sm text-muted-foreground">Taking you to your dashboard</p>
+          {redirectStuck && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              <p className="text-sm text-muted-foreground">Taking a while?</p>
+              <Button
+                onClick={() => { setRedirectStuck(false); setAccountError(null); window.location.href = '/jobs'; }}
+                variant="default"
+              >
+                Go to dashboard
+              </Button>
+              <button
+                type="button"
+                onClick={() => { setIsRedirectingToPlatform(false); setRedirectStuck(false); }}
+                className="text-sm text-muted-foreground underline underline-offset-2"
+              >
+                Stay on this page
+              </button>
+            </div>
+          )}
         </div>
       )}
 

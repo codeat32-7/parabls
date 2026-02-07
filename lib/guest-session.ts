@@ -61,25 +61,22 @@ export async function deleteGuestSessionRemote(sessionId: string): Promise<void>
   }
 }
 
-// Save to Supabase (via API)
+// Save to Supabase (via API). Throws if save fails so create-account is not called with missing session.
 export async function saveGuestSessionRemote(
   sessionId: string,
   conversation: ChatMessage[],
   extractedData: Record<string, unknown>
 ): Promise<void> {
-  try {
-    const response = await fetch('/api/guest-session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, conversation, extractedData }),
-    });
+  const response = await fetch('/api/guest-session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, conversation, extractedData }),
+  });
 
-    if (!response.ok) {
-      throw new Error('Failed to save session');
-    }
-  } catch (error) {
-    console.error('Failed to save guest session to server:', error);
-    // Don't throw - local storage is fallback
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    console.error('Failed to save guest session to server:', response.status, err);
+    throw new Error('Failed to save your conversation. Please try again.');
   }
 }
 

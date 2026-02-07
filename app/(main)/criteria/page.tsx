@@ -68,6 +68,21 @@ export default function CriteriaPage() {
     loadCriteria();
   }, []);
 
+  // After first load, if we have no criteria data yet (e.g. just signed up, DB still syncing), poll a few times
+  const [pollCount, setPollCount] = useState(0);
+  useEffect(() => {
+    if (!loading && !error && !criteria.targetTitles?.length && (summaries == null || Object.values(summaries).every((s) => !s || s === FALLBACK))) {
+      const maxPolls = 3;
+      if (pollCount < maxPolls) {
+        const t = setTimeout(() => {
+          loadCriteria(true);
+          setPollCount((c) => c + 1);
+        }, 2000);
+        return () => clearTimeout(t);
+      }
+    }
+  }, [loading, error, criteria.targetTitles, summaries, pollCount]);
+
   const loadCriteria = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
@@ -192,18 +207,10 @@ export default function CriteriaPage() {
 
   if (loading) {
     return (
-      <div className="max-w-4xl space-y-6">
-        <Skeleton className="h-6 w-64" />
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i}>
-            <CardHeader>
-              <Skeleton className="h-6 w-48" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-16 w-full" />
-            </CardContent>
-          </Card>
-        ))}
+      <div className="max-w-4xl flex flex-col items-center justify-center py-16 gap-4">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
+        <p className="text-lg font-medium text-foreground">Mapping your preferences from our conversation</p>
+        <p className="text-sm text-muted-foreground">This usually takes a few seconds. You can stay here or explore other pages.</p>
       </div>
     );
   }

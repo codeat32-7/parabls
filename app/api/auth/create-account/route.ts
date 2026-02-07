@@ -32,7 +32,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { email, fullName, sessionId } = await request.json();
+    let { email, fullName, sessionId } = await request.json();
+
+    // Normalize: trim and remove spaces from email (AI sometimes returns "i n b a r a j b 91 + josh@gmail.com")
+    if (typeof email === 'string') {
+      email = email.trim().replace(/\s+/g, '');
+    }
+    if (typeof fullName === 'string') {
+      fullName = fullName.trim() || 'User';
+    }
 
     console.log('[parablr] create-account: entry', { hasUrl: !!SUPABASE_URL?.trim(), hasAnon: !!SUPABASE_ANON_KEY?.trim(), hasServiceRole: !!SUPABASE_SERVICE_ROLE_KEY?.trim(), sessionIdPrefix: sessionId?.slice?.(0, 12) });
 
