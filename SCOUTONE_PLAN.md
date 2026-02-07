@@ -1,8 +1,8 @@
 # parablr - Project Plan & Status
 
 **Last Updated:** February 2026  
-**Version:** 0.3.0  
-**Status:** MVP in Development — onboarding and auth complete; story-based criteria and onboarding next, then job discovery
+**Version:** 0.4.0  
+**Status:** MVP in Development — onboarding, auth, story-based criteria, and password-set flow complete; job discovery next
 
 ---
 
@@ -54,6 +54,7 @@
   - Robust JSON parsing (handles markdown code blocks)
   - Friendly error messages (no raw API errors shown)
   - Conversation sanitization on load
+  - **Dictate (voice input)** — Mic button in onboarding chat input (Web Speech API); transcript appended to input; support check, cleanup on unmount
 - ✅ **Guest session persistence**
   - Local storage fallback
   - Remote storage in Supabase `guest_sessions` table
@@ -64,8 +65,10 @@
   - Job listing UI
   - Fit score display
   - Shortlist/reject actions
-- ✅ **Criteria Page** (`/criteria`) — Scan Criteria tab (current: schema-mirror form; next: story-based sections per initiative)
-  - Role preferences, location, industry, work mode (GET/PUT API; profile merge on load)
+- ✅ **Criteria Page** (`/criteria`) — Scan Criteria tab
+  - Four story blocks (What you're looking for, Where and how you work, What you're optimizing for, What you want to avoid) driven by LLM summaries
+  - Quick add: role, location, work mode; edit-by-chat per section (`POST /api/criteria/edit`)
+  - Profile merge on load (including locations); locations normalized when stored as array or object
 - ✅ **Applications Page** (`/applications`) — Application Review tab
   - Shortlisted jobs
   - Outreach tracking
@@ -80,8 +83,10 @@
   - PostgreSQL database with full schema
   - Row Level Security (RLS) policies
   - Auth integration (email/password)
-- ✅ **Database schema** (`supabase/migrations/001_initial_schema.sql`)
-  - `profiles` — User profiles (extends auth.users)
+- ✅ **Database schema**
+  - `supabase/migrations/001_initial_schema.sql` — Core tables
+  - `supabase/migrations/002_add_password_set_by_user.sql` — `profiles.password_set_by_user` (boolean, default false)
+  - `profiles` — User profiles (extends auth.users); includes `password_set_by_user`
   - `conversations` — Onboarding chat history
   - `scan_criteria` — Job search preferences
   - `companies` — Company database
@@ -95,9 +100,11 @@
   - `/api/chat` — AI conversation endpoint (accepts optional `model` for Gemini 2.5 Flash Lite / Gemini 3 Pro)
   - `/api/auth/create-account` — Account creation with profile mapping (auto-generated password; immediate sign-in)
   - `/api/auth/signout` — Sign out
+  - `/api/auth/check-password-set` — POST { email } → { passwordSet }; used for tailored "Set your password" message on login
   - `/api/guest-session` — Guest session CRUD
   - `/api/jobs` — Jobs list with user interaction status
-  - `/api/criteria` — Scan criteria GET/PUT
+  - `/api/criteria` — Scan criteria GET (with summaries) / PUT
+  - `/api/criteria/edit` — Multi-turn edit by chat; intent → criteria updates → refreshed summaries
   - `/api/applications` — Applications GET/PATCH
   - `/api/resume` — Resume GET/PUT
   - `/api/profile` — Profile GET/PUT
@@ -117,15 +124,20 @@
   - Auto-generated password; immediate sign-in; redirect to `/jobs` when mandatory search data is collected
   - Profile creation from guest session; service role key for RLS bypass
 - ✅ **Auth pages**
-  - `/login` — Sign in (email pre-fill from URL)
+  - `/login` — Sign in (email pre-fill from URL); "Set your password" link + dialog (sends reset email; redirect to `/reset-password` after click)
   - `/verify-email` — Email verification (redirect to `/reset-password` on success)
-  - `/reset-password` — Set password after verification
+  - `/reset-password` — Set password after verification; sets `password_set_by_user` on success
 - ✅ **Email verification flow**
   - Optional at first; reminder after 24h (skippable) and 72h (mandatory)
   - After verification, user directed to set own password
+- ✅ **Password-set flow**
+  - `profiles.password_set_by_user` — false on account create, true after user sets password on reset-password page
+  - Sign-out prompt: if user hasn't set password, modal offers "Set password" (→ `/reset-password`) or "Sign out anyway"
+  - Login: "Set your password" opens dialog; sends Supabase reset email; optional check-password-set API for tailored message
+  - Redirect URL in Supabase Auth must include `/login?redirect=/reset-password` for production
 - ✅ **Session management**
-  - Middleware protects `/jobs`, `/criteria`, `/applications`, `/resume`; redirects unauthenticated users to `/`
-  - Header: sign out, profile dropdown; profile loaded from `/api/profile`
+  - Proxy (`proxy.ts`, Next.js 16) protects `/jobs`, `/criteria`, `/applications`, `/resume`; redirects unauthenticated users to `/`
+  - Header: sign out (with password-set prompt when needed), profile dropdown; profile loaded from `/api/profile`
   - Guest session cleanup on account creation
 
 ### 7. Error Handling & Polish
@@ -152,13 +164,14 @@
 ## 🚧 Current Status
 
 ### Working Features
-1. ✅ **Landing page** — AI chat, custom background, model selector (Gemini 2.5 Flash Lite / Gemini 3 Pro), rounded input bar
+1. ✅ **Landing page** — AI chat, custom background, model selector (Gemini 2.5 Flash Lite / Gemini 3 Pro), rounded input bar, **dictate (voice input)** in chat input
 2. ✅ **Frictionless onboarding** — Silent account creation, mandatory data collection, 24-message cap, redirect loading screen
 3. ✅ **Guest session** — Local + Supabase persistence; cleanup on account creation
-4. ✅ **Auth** — Login, verify-email, reset-password; email verification reminders (24h/72h); middleware-protected routes
-5. ✅ **Main app pages** — Jobs, Criteria, Applications, Resume wired to real Supabase via API
-6. ✅ **Profile & sign out** — Header dropdown, `/api/profile`, `/api/auth/signout`
-7. ✅ **Database** — Schema migrated; RLS; service role for server-side ops
+4. ✅ **Auth** — Login, verify-email, reset-password; email verification reminders (24h/72h); **password-set flow** (flag, sign-out prompt, "Set your password" on login); proxy-protected routes
+5. ✅ **Main app pages** — Jobs, Criteria, Applications, Resume wired to real Supabase via API; **Criteria** has story blocks, summaries, edit-by-chat, quick add (role/location/work mode)
+6. ✅ **Profile & sign out** — Header dropdown, `/api/profile`, `/api/auth/signout`; prompt to set password before sign-out when needed
+7. ✅ **Database** — Schema migrated (001 + 002); RLS; service role for server-side ops
+8. ✅ **Quality** — Vitest tests (criteria merge, summary fallbacks); ESLint clean; Next.js 16 proxy (no deprecated middleware)
 
 ### Known Issues Fixed
 - ✅ JSON showing in chat UI → Fixed (parse from code blocks)
@@ -170,43 +183,32 @@
 - ✅ Home page prerender error on `/` → Fixed (Suspense boundary for `useSearchParams`)
 - ✅ Browser "local network" prompt on Vercel → Fixed (removed fetch-to-localhost debug calls)
 - ✅ Onboarding: final message and currentCompany → Fixed (prompt: require currentCompany, final message says "Creating your account and taking you to your dashboard now")
+- ✅ **Locations not merging** → Fixed (GET criteria: locations in needsMerge/profileHasAny; profile read normalizes `location_prefs` when stored as raw array)
+- ✅ **User logs out before setting password** → Fixed (password-set flow: flag, sign-out prompt, "Set your password" on login with reset email)
 
 ---
 
-## 📋 Story-Based Criteria & Onboarding (Current Initiative)
+## 📋 Story-Based Criteria & Onboarding (Done)
 
 **North Star:** "We are not collecting inputs. We are building understanding."
 
-### Goals
-- **Scan Criteria page:** Show narrative summaries (2–3 lines per section), not the database schema. Four sections: *What you're looking for*, *Where and how you want to work*, *What you're optimizing for*, *What you want to avoid*. Minimal controls (add role, add location, work mode); edit via conversation, not forms.
-- **Onboarding:** Keep one continuous conversation; infer as much as possible; optional signals (e.g. compensation, growth vs stability) dynamic and based on user story.
-- **Edit flow:** Multi-turn chat when user clicks "Edit" on a section; AI can ask clarifying questions; intent → update only affected criteria fields → refreshed summaries.
-
-### Implementation Order
-1. **Summary generator** — LLM-generated summaries from criteria + profile with guardrails (no hallucination; only use provided data; fallbacks when empty). Expose via GET criteria (e.g. `summaries` in response).
-2. **Criteria page story blocks** — Replace schema-mirror UI with four sections driven by `summaries`; add minimal controls that update criteria and refetch summaries.
-3. **Edit-by-chat** — New endpoint (e.g. `POST /api/criteria/edit`) for multi-turn edit; intent → field updates → re-summarize; wire Edit button per section to chat UI.
-4. **Optional signals and onboarding** — Use existing `compensationMin`/`compensationMax` and `riskAppetite`; add optional field(s) if needed for "growth vs stability"; extend onboarding extraction and seed logic; "optimizing for" summary dynamic and optional.
-
-### Key Files (to add or change)
-- **New:** `lib/ai/summaries.ts` — Guardrailed LLM summary generator (criteria + profile → four narrative strings).
-- **API:** `app/api/criteria/route.ts` — GET returns `summaries`; new `POST /api/criteria/edit` (or separate route).
-- **Page:** `app/(main)/criteria/page.tsx` — Story sections, minimal controls, Edit chat UI.
-- **Onboarding:** `lib/ai/prompts.ts`, `lib/supabase/auth.ts` — Optional extraction and seed for new signals.
-
-Detailed plan: see `.cursor/plans/` (Story-Based Criteria and Onboarding) or equivalent plan doc in repo.
+### Implemented
+- ✅ **Summary generator** — `lib/ai/summaries.ts`; guardrailed LLM; four narrative sections; GET `/api/criteria` returns `summaries`.
+- ✅ **Criteria page story blocks** — Four sections (What you're looking for, Where and how you work, What you're optimizing for, What you want to avoid); minimal controls (add role, location, work mode); quick add saves and refreshes summaries.
+- ✅ **Edit-by-chat** — `POST /api/criteria/edit` (section + messages); multi-turn; intent → criteria updates → refreshed summaries; Edit button per section opens chat UI.
+- ✅ **Optional signals** — Compensation and riskAppetite in summary; "optimizing for" / "avoid" sections; locations merged from profile and normalized (array or object in DB).
 
 ---
 
 ## 📋 What's Left to Build (Roadmap)
 
-### Phase 0: Story-Based Criteria & Onboarding (Current Focus)
-- [ ] **Summary generator** — LLM summaries from criteria + profile; guardrails (no hallucination); four sections.
-- [ ] **Criteria page redesign** — Four story blocks + minimal controls; remove schema-mirror form.
-- [ ] **Edit-by-chat** — Multi-turn edit endpoint; intent → criteria updates → refreshed summaries.
-- [ ] **Optional signals** — Compensation, growth vs stability (dynamic/optional); onboarding extraction and seed.
+### Phase 0: Story-Based Criteria & Onboarding ✅
+- [x] **Summary generator** — LLM summaries from criteria + profile; guardrails; four sections.
+- [x] **Criteria page redesign** — Four story blocks + minimal controls (role, location, work mode).
+- [x] **Edit-by-chat** — Multi-turn edit endpoint; intent → criteria updates → refreshed summaries.
+- [x] **Optional signals** — Compensation, riskAppetite in summaries; locations merge + normalize.
 
-### Phase 1: Core Job Discovery
+### Phase 1: Core Job Discovery (Next)
 - [ ] **ATS Adapters**
   - Greenhouse API integration
   - Lever API integration
@@ -279,12 +281,13 @@ Detailed plan: see `.cursor/plans/` (Story-Based Criteria and Onboarding) or equ
 ## 🏗️ Technical Architecture
 
 ### Stack
-- **Frontend:** Next.js 14 (App Router), React 19, TypeScript
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript
 - **Styling:** Tailwind CSS 4, shadcn/ui components
-- **AI:** Google Gemini 2.5 Flash Lite
+- **AI:** Google Gemini 2.5 Flash Lite (optional Gemini 3 Pro)
 - **Database:** Supabase (PostgreSQL)
-- **Auth:** Supabase Auth (email/password)
+- **Auth:** Supabase Auth (email/password); proxy (`proxy.ts`) for route protection
 - **Hosting:** Vercel
+- **Testing:** Vitest (criteria merge, summary fallbacks)
 - **Version Control:** GitHub
 
 ### Key Libraries
@@ -299,16 +302,17 @@ Detailed plan: see `.cursor/plans/` (Story-Based Criteria and Onboarding) or equ
 ```
 parablr/
 ├── app/
-│   ├── (main)/          # Main app (auth required; middleware)
+│   ├── (main)/          # Main app (auth required; proxy)
 │   │   ├── jobs/
 │   │   ├── criteria/
 │   │   ├── applications/
 │   │   └── resume/
 │   ├── api/             # API routes
 │   │   ├── chat/        # + optional model (Gemini 2.5 / 3 Pro)
-│   │   ├── auth/create-account/, signout/
+│   │   ├── auth/create-account/, signout/, check-password-set/
+│   │   ├── criteria/, criteria/edit/
 │   │   ├── guest-session/
-│   │   ├── jobs/, criteria/, applications/, resume/, profile/
+│   │   ├── jobs/, applications/, resume/, profile/
 │   │   └── ...
 │   ├── login/, verify-email/, reset-password/
 │   └── page.tsx         # Landing (conversation + background)
@@ -318,13 +322,15 @@ parablr/
 │   ├── layout/
 │   └── ui/              # shadcn components
 ├── lib/
-│   ├── ai/              # Gemini client
+│   ├── ai/              # Gemini client, summaries
 │   ├── db/              # Supabase helpers
 │   ├── supabase/        # Auth & admin clients
 │   └── guest-session.ts
+├── scripts/             # One-off scripts (e.g. run-migration-002.js)
 ├── types/               # TypeScript types
+├── proxy.ts             # Route protection (Next.js 16; replaces middleware)
 └── supabase/
-    └── migrations/      # Database schema
+    └── migrations/     # 001_initial_schema.sql, 002_add_password_set_by_user.sql
 ```
 
 ### Environment Variables
@@ -352,14 +358,16 @@ parablr/
 4. **Deploy** — Auto-deploys on push to `main`
 
 ### Supabase Setup
-1. **Run migration:**
-   - Via Supabase Dashboard → SQL Editor
+1. **Run migrations:**
+   - Via Supabase Dashboard → SQL Editor: run `001_initial_schema.sql`, then `002_add_password_set_by_user.sql`
    - Or via CLI: `supabase db push`
-   - File: `supabase/migrations/001_initial_schema.sql`
+   - Optional: `node scripts/run-migration-002.js` (requires `DATABASE_URL` in `.env.local`; see `scripts/README.md`)
 
-2. **Verify RLS policies** are enabled
+2. **Redirect URL for password reset:** Authentication → URL Configuration → Redirect URLs: add `https://your-app.vercel.app/login?redirect=/reset-password`
 
-3. **Test auth** — Sign up a test user
+3. **Verify RLS policies** are enabled
+
+4. **Test auth** — Sign up a test user
 
 ---
 
@@ -393,9 +401,9 @@ parablr/
 5. **No resume export** — PDF generation not implemented
 
 ### Technical Debt
+- [x] Add unit tests for critical functions (Vitest: criteria merge, summary fallbacks)
 - [ ] Add error boundaries for better error handling
 - [ ] Add loading states for all async operations
-- [ ] Add unit tests for critical functions
 - [ ] Add E2E tests for user flows
 - [ ] Optimize bundle size (code splitting)
 - [ ] Add analytics (Vercel Analytics or similar)
@@ -404,13 +412,7 @@ parablr/
 
 ## 📝 Next Immediate Steps
 
-### Priority 1: Story-Based Criteria & Onboarding (implement now)
-1. **Summary generator** — Add `lib/ai/summaries.ts`; guardrailed LLM that turns criteria + profile into four narrative strings; wire into GET `/api/criteria` (return `summaries`).
-2. **Criteria page story blocks** — Redesign `app/(main)/criteria/page.tsx`: four sections (What you're looking for, Where and how you work, What you're optimizing for, What you want to avoid) + minimal controls (add role, add location, work mode).
-3. **Edit-by-chat** — Add `POST /api/criteria/edit` (section + messages); multi-turn; intent → update criteria → return new summaries; add Edit chat UI per section.
-4. **Optional signals** — Use existing compensation and riskAppetite in summary; extend onboarding extraction for optional "optimizing for" signals if needed.
-
-### Priority 2: Job Discovery
+### Priority 1: Job Discovery
 1. **Seed company database**
    - Add 50-100 companies by sector
    - Include ATS type (Greenhouse, Lever, custom)
@@ -424,7 +426,7 @@ parablr/
    - Store jobs in `jobs` table
    - Match against user criteria
 
-### Priority 3: Fit Scoring
+### Priority 2: Fit Scoring
 1. **Wire up Gemini fit analysis**
    - Use existing `analyzeFit()` in `lib/ai/gemini.ts`
    - Call on job view

@@ -2,24 +2,25 @@
 
 **Your AI job scout — Jobs found for you.**
 
-> Latest deploy: trigger rebuild
-
 parablr is a conversation-first AI job search platform. Tell us about yourself through a friendly chat, and we'll find opportunities that actually match who you are.
 
 ## Features
 
-- **Conversation-first onboarding** — No long forms. One question at a time.
-- **Job Intelligence** — AI-curated jobs from companies you follow (ATS + career pages).
-- **Fit scoring** — Every job comes with AI analysis: why it's a good fit (or not).
-- **Scan Criteria** — Control how AI searches: roles, locations, sectors, work mode.
-- **Application Review** — Track shortlisted jobs, outreach sent, and rejected (with reasons).
-- **Living Resume** — Auto-generated from onboarding, editable, shareable link.
+- **Conversation-first onboarding** — No long forms. Chat + optional voice (dictate). Account created when ready.
+- **Scan Criteria** — Story-style summaries (what you're looking for, where/how, optimizing for, avoid); edit by chat; quick add role/location/work mode.
+- **Job Intelligence** — AI-curated jobs (placeholder data until ATS/scanners are wired).
+- **Fit scoring** — Planned: AI analysis per job.
+- **Application Review** — Track shortlisted, outreach, rejected.
+- **Living Resume** — Auto-generated from profile, editable.
+- **Auth** — Login, verify email, set password; sign-out prompt if password not set; "Set your password" on login.
 
 ## Tech Stack
 
-- **Frontend:** Next.js 14 (App Router), React, Tailwind CSS, shadcn/ui
-- **AI:** Gemini 1.5 Flash (Google AI Studio)
-- **Database:** Supabase (Postgres) — in-memory placeholder for now
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui
+- **AI:** Gemini 2.5 Flash Lite (optional Gemini 3 Pro)
+- **Database:** Supabase (PostgreSQL), RLS, migrations 001 + 002
+- **Auth:** Supabase Auth; proxy for route protection
+- **Testing:** Vitest
 - **Hosting:** Vercel
 
 ## Getting Started
@@ -66,6 +67,14 @@ In Vercel → Project → Settings → Environment Variables, add:
 
 Redeploy after adding variables.
 
+### Scripts
+
+- `npm run dev` — Development server
+- `npm run build` — Production build
+- `npm run lint` — ESLint
+- `npm run test` — Vitest (single run)
+- `npm run test:watch` — Vitest watch
+
 ## Project Structure
 
 ```
@@ -82,9 +91,11 @@ Redeploy after adding variables.
   /layout         — Sidebar, header
   /ui             — shadcn components
 /lib
-  /ai             — Gemini client
-  /db             — Supabase / in-memory store
-/types            — TypeScript types
+  /ai             — Gemini client, summaries
+  /db             — Supabase helpers
+/scripts         — One-off scripts (e.g. migration runner)
+/types           — TypeScript types
+proxy.ts         — Route protection (Next.js 16)
 ```
 
 ## Routes
@@ -100,13 +111,11 @@ Redeploy after adding variables.
 
 ## Next Steps (Planned)
 
-1. **Supabase** — Replace in-memory store with real database + auth
-2. **Gemini integration** — Wire onboarding chat to Gemini API
-3. **ATS adapters** — Greenhouse, Lever job fetching
-4. **Company database** — Seed companies by sector, follow companies
-5. **Fit scoring** — AI analysis per job
-6. **Contact finding** — Email discovery for outreach
-7. **Gmail OAuth** — Send emails from user's Gmail
+1. **Job discovery** — Seed company DB; ATS adapters (Greenhouse, Lever); job scanning
+2. **Fit scoring** — AI analysis per job
+3. **Contact finding** — Email discovery for outreach
+4. **Gmail OAuth** — Send emails from user's Gmail
+5. **Resume export** — PDF generation
 
 ## License
 

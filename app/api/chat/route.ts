@@ -21,11 +21,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const model =
+    const primaryModel =
       modelOverride && ALLOWED_CHAT_MODELS.some((m) => m.id === modelOverride)
         ? modelOverride
         : undefined;
-    const response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT, model);
+
+    // Try primary model first; if it fails (unavailable, rate limit, etc.), auto-switch to the other model once
+    const fallbackModel =
+      primaryModel &&
+      ALLOWED_CHAT_MODELS.find((m) => m.id !== primaryModel)?.id;
+
+    let response: Awaited<ReturnType<typeof gemini.chat>>;
+    let firstError: Error | null = null;
+
+    try {
+      response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT, primaryModel);
+    } catch (err) {
+      firstError = err instanceof Error ? err : new Error(String(err));
+      if (fallbackModel) {
+        console.warn('[parablr] Chat primary model failed, retrying with fallback', {
+          primary: primaryModel,
+          fallback: fallbackModel,
+          error: firstError.message,
+        });
+        try {
+          response = await gemini.chat(messages, ONBOARDING_SYSTEM_PROMPT, fallbackModel);
+        } catch (fallbackErr) {
+          console.error('Chat API fallback also failed:', fallbackErr);
+          throw firstError;
+        }
+      } else {
+        throw firstError;
+      }
+    }
 
     // Never send raw JSON or markdown code blocks to the client
     let message = response.message ?? '';

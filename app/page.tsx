@@ -149,17 +149,28 @@ function HomePageContent() {
     setMessages(newMessages);
     setIsLoading(true);
 
+    const CHAT_TIMEOUT_MS = 50_000;
+
     try {
       const apiMessages = newMessages.map((m) => ({
         role: m.role,
         content: m.content,
       }));
 
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMessages, model: chatModel }),
-      });
+      const chatController = new AbortController();
+      const chatTimeoutId = setTimeout(() => chatController.abort(), CHAT_TIMEOUT_MS);
+
+      let response: Response;
+      try {
+        response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: apiMessages, model: chatModel }),
+          signal: chatController.signal,
+        });
+      } finally {
+        clearTimeout(chatTimeoutId);
+      }
 
       let result: { success: boolean; error?: string; data?: { message?: string; extracted?: Record<string, unknown>; readyForAccount?: boolean; suggestions?: { targetRoles?: string[]; dailyWork?: string } } };
       try {
@@ -218,25 +229,38 @@ function HomePageContent() {
       if (readyForAccount && hasFullOnboarding && !isCreatingAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
-        handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string).then((success) => {
-          console.log('[parablr] create-account done', { success });
-          if (success) {
-            setIsRedirectingToPlatform(true);
-            setTimeout(() => {
-              router.push('/jobs');
-              router.refresh();
-            }, 1200);
-          }
-        });
+        handleCreateAccountSilently(updatedExtractedData.email as string, updatedExtractedData.name as string)
+          .then((success) => {
+            console.log('[parablr] create-account done', { success });
+            if (success) {
+              setIsRedirectingToPlatform(true);
+              setTimeout(() => {
+                router.push('/jobs');
+                router.refresh();
+              }, 1200);
+            }
+          })
+          .catch((err) => {
+            console.error('[parablr] create-account promise rejected', err);
+            setIsCreatingAccount(false);
+            setAccountError(err instanceof Error ? err.message : 'Account creation failed. Please try again.');
+          });
       }
     } catch (err) {
-      const raw = err instanceof Error ? err.message : 'Please try again.';
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+      const raw = isAbort
+        ? 'The request took too long. Please try again.'
+        : err instanceof Error
+          ? err.message
+          : 'Please try again.';
       const friendly =
         raw.includes('Rate limit') || raw.includes('429') || raw.includes('quota')
           ? 'Rate limit reached. Please try again in a minute.'
-          : raw.length > 200
-            ? 'Something went wrong. Please try again.'
-            : raw;
+          : raw.includes('unavailable')
+            ? 'AI is temporarily unavailable. Please try again in a moment.'
+            : raw.length > 200
+              ? 'Something went wrong. Please try again.'
+              : raw;
       const errorMessage: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
         role: 'assistant',
@@ -249,6 +273,8 @@ function HomePageContent() {
     }
   };
 
+  const CREATE_ACCOUNT_TIMEOUT_MS = 28_000;
+
   // Silent account creation - returns true only when account was created and user signed in
   const handleCreateAccountSilently = async (email: string, fullName: string): Promise<boolean> => {
     if (!sessionId) {
@@ -256,6 +282,9 @@ function HomePageContent() {
       setIsCreatingAccount(false);
       return false;
     }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), CREATE_ACCOUNT_TIMEOUT_MS);
 
     try {
       console.log('[parablr] calling create-account API', { sessionIdPrefix: sessionId.slice(0, 12) });
@@ -267,7 +296,10 @@ function HomePageContent() {
           fullName,
           sessionId,
         }),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
 
       const data = await response.json();
 
@@ -304,7 +336,13 @@ function HomePageContent() {
       setIsCreatingAccount(false);
       return signedIn;
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Account creation failed. Please try again.';
+      clearTimeout(timeoutId);
+      const isAbort = error instanceof Error && error.name === 'AbortError';
+      const msg = isAbort
+        ? 'Creating your account is taking longer than usual. Please try again or use Sign In below.'
+        : error instanceof Error
+          ? error.message
+          : 'Account creation failed. Please try again.';
       console.error('Account creation error:', error);
       setAccountError(msg);
       setIsCreatingAccount(false);
@@ -323,6 +361,14 @@ function HomePageContent() {
           <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
           <p className="text-lg font-medium text-foreground">Setting up your account...</p>
           <p className="text-sm text-muted-foreground">Taking you to your dashboard</p>
+        </div>
+      )}
+
+      {/* Creating account indicator (so user knows why they're waiting) */}
+      {isCreatingAccount && !isRedirectingToPlatform && (
+        <div className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-primary/20 bg-primary/5 px-4 py-2 text-sm text-foreground">
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden />
+          <span>Creating your account…</span>
         </div>
       )}
 
@@ -394,7 +440,8 @@ function HomePageContent() {
         <ChatInterface
           messages={messages}
           onSendMessage={handleSendMessage}
-          isLoading={isLoading}
+          isLoading={isLoading || isCreatingAccount}
+          disabled={isCreatingAccount}
         />
       </div>
 
