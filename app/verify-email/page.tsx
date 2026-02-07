@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 function VerifyEmailForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  useSearchParams(); // required for dynamic rendering
   const [status, setStatus] = useState<'checking' | 'verified' | 'pending' | 'error'>('checking');
   const [email, setEmail] = useState<string>('');
   const [isSending, setIsSending] = useState(false);
@@ -29,7 +29,7 @@ function VerifyEmailForm() {
       
       if (accessToken && type === 'signup') {
         // User clicked verification link - get user to check verification status
-        const { data: { user }, error } = await supabase.auth.getUser();
+        const { data: { user } } = await supabase.auth.getUser();
         
         if (user && user.email_confirmed_at) {
           setStatus('verified');
@@ -82,8 +82,8 @@ function VerifyEmailForm() {
       } else {
         alert('Verification email sent! Please check your inbox.');
       }
-    } catch (err) {
-      alert('Failed to send verification email. Please try again.');
+    } catch {
+        alert('Failed to send verification email. Please try again.');
     } finally {
       setIsSending(false);
     }

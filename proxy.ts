@@ -1,12 +1,12 @@
 // ============================================
-// parablr - Middleware for Route Protection
+// parablr - Proxy (route protection + session refresh)
 // ============================================
-// Protects authenticated routes and refreshes Supabase sessions
+// Replaces deprecated middleware.ts in Next.js 16. Protects authenticated routes and refreshes Supabase sessions.
 
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -19,7 +19,7 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  // Create Supabase client for middleware
+  // Create Supabase client for proxy
   const supabase = createServerClient(
     supabaseUrl,
     supabaseAnonKey,
@@ -49,15 +49,9 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith(route)
   );
 
-  // Public routes (allow unauthenticated access)
-  const publicRoutes = ['/', '/login', '/onboarding', '/verify-email', '/reset-password', '/api/chat', '/api/auth/create-account', '/api/guest-session'];
-  const isPublicRoute =
-    publicRoutes.some((route) => request.nextUrl.pathname === route) ||
-    request.nextUrl.pathname.startsWith('/api/');
-
   // Redirect unauthenticated users from protected routes
   if (isProtectedRoute && !user) {
-    console.log('[parablr] middleware: redirect to / (no user)', { pathname: request.nextUrl.pathname });
+    console.log('[parablr] proxy: redirect to / (no user)', { pathname: request.nextUrl.pathname });
     const redirectUrl = new URL('/', request.url);
     redirectUrl.searchParams.set('redirect', request.nextUrl.pathname);
     return NextResponse.redirect(redirectUrl);

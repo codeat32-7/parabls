@@ -39,7 +39,7 @@ function LoginForm() {
       if (typeof window !== 'undefined' && window.location.hash) {
         const hashParams = new URLSearchParams(window.location.hash.substring(1));
         const accessToken = hashParams.get('access_token');
-        const type = hashParams.get('type');
+        const _type = hashParams.get('type');
         
         if (accessToken) {
           setIsVerifying(true);

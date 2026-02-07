@@ -95,7 +95,7 @@ export async function updateProfile(
   
   updateData.updated_at = new Date().toISOString();
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('profiles')
     .upsert({
       id: user.id,
@@ -181,7 +181,7 @@ export async function updateScanCriteria(
   
   updateData.updated_at = new Date().toISOString();
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('scan_criteria')
     .upsert({
       user_id: user.id,
@@ -355,7 +355,7 @@ export async function getJobs(): Promise<Job[]> {
 
 export async function addJobs(jobs: Omit<Job, 'id' | 'scrapedAt'>[]): Promise<Job[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('jobs')
     .insert(
       jobs.map((j) => ({
@@ -482,7 +482,7 @@ export async function updateUserJob(
 
   if (existing) {
     // Update existing
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('user_jobs')
       .update(updateData)
       .eq('id', existing.id)
@@ -493,7 +493,7 @@ export async function updateUserJob(
     return getUserJobs(user.id).then((jobs) => jobs.find((j) => j.jobId === jobId) || null);
   } else {
     // Create new
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('user_jobs')
       .insert({
         user_id: user.id,
@@ -567,7 +567,7 @@ export async function updateResume(updates: Partial<Resume>): Promise<Resume> {
   
   updateData.updated_at = new Date().toISOString();
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('resumes')
     .upsert({
       user_id: user.id,

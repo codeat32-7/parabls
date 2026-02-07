@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getResume, updateResume } from '@/lib/db/supabase';
 import { Resume } from '@/types';
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();

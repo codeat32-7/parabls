@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { signUp, createProfileFromGuestSession } from '@/lib/supabase/auth';
+import { createProfileFromGuestSession } from '@/lib/supabase/auth';
 import { getGuestSession, deleteGuestSession } from '@/lib/db/supabase';
 import { generateSecurePassword } from '@/lib/utils/password';
 import { createAdminClient } from '@/lib/supabase/admin';
