@@ -29,8 +29,9 @@ export async function GET(request: NextRequest) {
         !(criteria?.targetTitles?.length) ||
         !(criteria?.includeKeywords?.length) ||
         !(criteria?.workModes?.length) ||
+        !(criteria?.locations?.length) ||
         !(criteria?.industries?.length);
-      const profileHasAny = (fromProfile.targetTitles?.length || fromProfile.includeKeywords?.length || fromProfile.workModes?.length || fromProfile.industries?.length);
+      const profileHasAny = (fromProfile.targetTitles?.length || fromProfile.includeKeywords?.length || fromProfile.workModes?.length || fromProfile.locations?.length || fromProfile.industries?.length);
       if (profileHasAny && needsMerge) {
         const updates = noCriteria
           ? fromProfile

@@ -129,11 +129,12 @@ export async function createProfileFromGuestSession(
     daily_work: guestSessionData.dailyWork as string | null,
     reason_for_change: guestSessionData.reasonForChange as string | null,
     target_roles: (guestSessionData.targetRoles as string[]) || [],
-    location_prefs: guestSessionData.locationPrefs || {
-      locations: [],
-      willingToRelocate: false,
-      remotePreferred: true,
-    },
+    location_prefs: (() => {
+      const lp = guestSessionData.locationPrefs;
+      if (Array.isArray(lp)) return { locations: lp, willingToRelocate: false, remotePreferred: true };
+      if (lp && typeof lp === 'object' && 'locations' in lp) return lp;
+      return { locations: [], willingToRelocate: false, remotePreferred: true };
+    })(),
     industry_prefs: (guestSessionData.industryPrefs as string[]) || [],
     work_mode_prefs: (guestSessionData.workModePrefs as string[]) || [],
     risk_appetite: guestSessionData.riskAppetite as string | null,
@@ -194,13 +195,15 @@ async function createScanCriteriaFromGuestSession(
 ): Promise<Error | null> {
   const targetRoles = (guestSessionData.targetRoles as string[]) || [];
   const skills = (guestSessionData.skills as string[]) || [];
-  const locationPrefs = guestSessionData.locationPrefs as {
-    locations?: string[];
-    remotePreferred?: boolean;
-  } | undefined;
-  const locations = Array.isArray(locationPrefs?.locations) ? locationPrefs.locations : [];
+  const rawLocPrefs = guestSessionData.locationPrefs;
+  const locations = Array.isArray(rawLocPrefs)
+    ? rawLocPrefs
+    : Array.isArray((rawLocPrefs as { locations?: string[] } | undefined)?.locations)
+      ? (rawLocPrefs as { locations: string[] }).locations
+      : [];
+  const locationPrefsObj = (rawLocPrefs && typeof rawLocPrefs === 'object' && !Array.isArray(rawLocPrefs)) ? (rawLocPrefs as { remotePreferred?: boolean }) : undefined;
   let workModes = (guestSessionData.workModePrefs as string[]) || [];
-  if (workModes.length === 0 && locationPrefs?.remotePreferred === true) {
+  if (workModes.length === 0 && locationPrefsObj?.remotePreferred === true) {
     workModes = ['remote'];
   }
   const industryPrefs = (guestSessionData.industryPrefs as string[]) || [];

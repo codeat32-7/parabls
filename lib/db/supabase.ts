@@ -37,6 +37,15 @@ export async function getProfile(userId?: string): Promise<UserProfile | null> {
     return null;
   }
 
+  // Normalize location_prefs: DB may store object { locations, ... } or legacy raw array
+  const rawLoc = data.location_prefs;
+  const locationPrefs: UserProfile['locationPrefs'] =
+    Array.isArray(rawLoc)
+      ? { locations: rawLoc, willingToRelocate: false, remotePreferred: true }
+      : (rawLoc && typeof rawLoc === 'object' && Array.isArray((rawLoc as { locations?: unknown }).locations))
+        ? { locations: (rawLoc as { locations: string[] }).locations, willingToRelocate: (rawLoc as { willingToRelocate?: boolean }).willingToRelocate ?? false, remotePreferred: (rawLoc as { remotePreferred?: boolean }).remotePreferred ?? true }
+        : { locations: [], willingToRelocate: false, remotePreferred: true };
+
   return {
     id: data.id,
     email: data.email || '',
@@ -48,7 +57,7 @@ export async function getProfile(userId?: string): Promise<UserProfile | null> {
     dailyWork: data.daily_work,
     reasonForChange: data.reason_for_change,
     targetRoles: data.target_roles || [],
-    locationPrefs: data.location_prefs as UserProfile['locationPrefs'],
+    locationPrefs,
     industryPrefs: data.industry_prefs || [],
     workModePrefs: data.work_mode_prefs as UserProfile['workModePrefs'],
     riskAppetite: data.risk_appetite as UserProfile['riskAppetite'],
