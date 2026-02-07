@@ -50,7 +50,7 @@ export async function middleware(request: NextRequest) {
   );
 
   // Public routes (allow unauthenticated access)
-  const publicRoutes = ['/', '/login', '/verify-email', '/reset-password', '/api/chat', '/api/auth/create-account', '/api/guest-session'];
+  const publicRoutes = ['/', '/login', '/onboarding', '/verify-email', '/reset-password', '/api/chat', '/api/auth/create-account', '/api/guest-session'];
   const isPublicRoute =
     publicRoutes.some((route) => request.nextUrl.pathname === route) ||
     request.nextUrl.pathname.startsWith('/api/');

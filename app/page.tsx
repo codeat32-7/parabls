@@ -20,7 +20,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { ALLOWED_CHAT_MODELS } from '@/lib/ai/gemini';
 
-const CHAT_MODEL_STORAGE_KEY = 'scoutone_chat_model';
+const CHAT_MODEL_STORAGE_KEY = 'parablr_chat_model';
 
 /** Max conversation length to control onboarding cost (user + assistant messages). ~12 exchanges. */
 const MAX_ONBOARDING_MESSAGES = 24;
@@ -286,16 +286,6 @@ export default function HomePage() {
       console.error('Account creation error:', error);
       setIsCreatingAccount(false);
       return false;
-    }
-  };
-
-  // Legacy function kept for modal (though modal is now removed)
-  const handleCreateAccount = async (email: string, fullName: string) => {
-    await handleCreateAccountSilently(email, fullName);
-    // After silent creation, redirect if we have mandatory search data
-    if (hasMandatorySearchData(extractedData)) {
-      router.push('/jobs');
-      router.refresh();
     }
   };
 

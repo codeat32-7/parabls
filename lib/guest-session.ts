@@ -4,8 +4,8 @@
 
 import { ChatMessage } from '@/types';
 
-const SESSION_ID_KEY = 'scoutone_guest_session_id';
-const SESSION_DATA_KEY = 'scoutone_guest_data';
+const SESSION_ID_KEY = 'parablr_guest_session_id';
+const SESSION_DATA_KEY = 'parablr_guest_data';
 
 export interface GuestSessionData {
   sessionId: string;
