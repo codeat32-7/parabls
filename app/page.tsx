@@ -2,7 +2,6 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Image from 'next/image';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatInterface } from '@/components/chat/chat-interface';
@@ -440,7 +439,13 @@ function HomePageContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative bg-gradient-to-b from-background via-background to-muted/30">
+    <div className="min-h-screen flex flex-col relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
+      {/* Inviting background: soft blurred blobs */}
+      <div className="absolute inset-0 pointer-events-none" aria-hidden>
+        <div className="absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute top-1/2 -right-40 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
+        <div className="absolute -bottom-40 left-1/3 w-72 h-72 rounded-full bg-muted/40 blur-3xl" />
+      </div>
       {/* Full-screen loading when redirecting to platform */}
       {isRedirectingToPlatform && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm">
@@ -492,13 +497,10 @@ function HomePageContent() {
       )}
 
       {/* Minimal Header */}
-      <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+      <header className="relative z-10 border-b bg-background/80 backdrop-blur-sm sticky top-0">
         <div className="container flex h-16 items-center justify-between">
+          <span className="text-lg font-semibold">parabls</span>
           <div className="flex items-center gap-2">
-            <Image src="/parablr-logo.png" alt="parabls" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="text-lg font-semibold">parabls</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5">
             <label htmlFor="chat-model" className="sr-only">
               AI model
             </label>
@@ -520,27 +522,29 @@ function HomePageContent() {
                 </option>
               ))}
             </select>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleStartNewConversation}
-            >
-              Start new conversation
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => router.push('/login')}
-            >
-              Sign In
-            </Button>
+            <div className="flex items-center gap-2 ml-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleStartNewConversation}
+              >
+                Start new conversation
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => router.push('/login')}
+              >
+                Sign In
+              </Button>
+            </div>
           </div>
         </div>
       </header>
 
       {/* Chat Interface */}
-      <div className="flex-1 flex flex-col max-w-5xl mx-auto w-full">
+      <div className="relative z-10 flex-1 flex flex-col max-w-5xl mx-auto w-full">
         <ChatInterface
           messages={messages}
           onSendMessage={handleSendMessage}
@@ -557,13 +561,14 @@ function HomePageContent() {
 /** Minimal fallback while search params are resolved (fixes prerender / useSearchParams). */
 function HomePageFallback() {
   return (
-    <div className="min-h-screen flex flex-col relative bg-gradient-to-b from-background via-background to-muted/30">
-      <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+    <div className="min-h-screen flex flex-col relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
+      <div className="absolute inset-0 pointer-events-none" aria-hidden>
+        <div className="absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute top-1/2 -right-40 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
+      </div>
+      <header className="relative z-10 border-b bg-background/80 backdrop-blur-sm sticky top-0">
         <div className="container flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Image src="/parablr-logo.png" alt="parabls" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="text-lg font-semibold">parabls</span>
-          </div>
+          <span className="text-lg font-semibold">parabls</span>
         </div>
       </header>
       <div className="flex-1 flex items-center justify-center">
