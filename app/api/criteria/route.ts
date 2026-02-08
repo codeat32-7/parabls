@@ -4,7 +4,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getScanCriteria, updateScanCriteria, getProfile, buildScanCriteriaFromProfile } from '@/lib/db/supabase';
+import { getScanCriteria, updateScanCriteria, getProfile, buildScanCriteriaFromProfile, updateProfile, getCriteriaSummaryCache, setCriteriaSummaryCache } from '@/lib/db/supabase';
 import { generateCriteriaSummaries } from '@/lib/ai/summaries';
 import { ScanCriteria } from '@/types';
 
@@ -58,7 +58,11 @@ export async function GET(_request: NextRequest) {
       return NextResponse.json({ success: true, data: null, summaries, criteriaComplete, profileSlice });
     }
 
-    const summaries = await generateCriteriaSummaries(criteria, profile ?? null);
+    let summaries = await getCriteriaSummaryCache(user.id);
+    if (!summaries) {
+      summaries = await generateCriteriaSummaries(criteria, profile ?? null);
+      await setCriteriaSummaryCache(user.id, summaries);
+    }
     const hasTargetTitles = (criteria.targetTitles?.length ?? 0) > 0;
     const hasDailyWork = !!(profile?.dailyWork && String(profile.dailyWork).trim());
     const hasYears = typeof profile?.yearsExperience === 'number';
@@ -88,6 +92,26 @@ export async function PUT(request: NextRequest) {
     const updates = body as Partial<ScanCriteria>;
 
     const updatedCriteria = await updateScanCriteria(updates);
+
+    // Keep profile in sync so work_mode_prefs / location_prefs match criteria (e.g. when user toggles work mode on criteria page)
+    const needsProfileSync = updates.workModes !== undefined || updates.locations !== undefined;
+    if (needsProfileSync) {
+      const profile = await getProfile(user.id);
+      const currentLoc = profile?.locationPrefs ?? { locations: [], remotePreferred: false, willingToRelocate: false };
+      const profileUpdates: Parameters<typeof updateProfile>[0] = {};
+      if (updates.workModes !== undefined) {
+        profileUpdates.workModePrefs = updates.workModes;
+        profileUpdates.locationPrefs = {
+          ...currentLoc,
+          remotePreferred: updates.workModes.includes('remote'),
+        };
+      }
+      if (updates.locations !== undefined) {
+        profileUpdates.locationPrefs = profileUpdates.locationPrefs ?? { ...currentLoc };
+        profileUpdates.locationPrefs = { ...profileUpdates.locationPrefs, locations: updates.locations };
+      }
+      await updateProfile(profileUpdates);
+    }
 
     return NextResponse.json({ success: true, data: updatedCriteria });
   } catch (error) {

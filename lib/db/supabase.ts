@@ -15,6 +15,7 @@ import {
   ChatMessage,
   PipelineState,
 } from '@/types';
+import type { CriteriaSummaries } from '@/lib/ai/summaries';
 
 // ============================================
 // Profile Operations
@@ -159,6 +160,47 @@ export async function getScanCriteria(userId?: string): Promise<ScanCriteria | n
   };
 }
 
+/** Return cached criteria summaries for the user, or null if none or invalid. */
+export async function getCriteriaSummaryCache(userId?: string): Promise<CriteriaSummaries | null> {
+  const supabase = await createClient();
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+  const { data, error } = await supabase
+    .from('scan_criteria')
+    .select('summary_cache')
+    .eq('user_id', userId)
+    .single();
+  if (error || !data?.summary_cache || typeof data.summary_cache !== 'object') return null;
+  const raw = data.summary_cache as Record<string, unknown>;
+  if (
+    typeof raw.lookingFor !== 'string' ||
+    typeof raw.whereAndHow !== 'string' ||
+    typeof raw.optimizingFor !== 'string' ||
+    typeof raw.avoid !== 'string'
+  ) return null;
+  return {
+    lookingFor: raw.lookingFor,
+    whereAndHow: raw.whereAndHow,
+    optimizingFor: raw.optimizingFor,
+    avoid: raw.avoid,
+  };
+}
+
+/** Store criteria summaries in cache (call after generating). */
+export async function setCriteriaSummaryCache(userId: string, summaries: CriteriaSummaries): Promise<void> {
+  const supabase = await createClient();
+  await supabase
+    .from('scan_criteria')
+    .update({
+      summary_cache: summaries as unknown as Record<string, unknown>,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId);
+}
+
 export async function updateScanCriteria(
   updates: Partial<ScanCriteria>
 ): Promise<ScanCriteria> {
@@ -182,7 +224,8 @@ export async function updateScanCriteria(
   if (updates.domains !== undefined) updateData.domains = updates.domains;
   if (updates.compensationMin !== undefined) updateData.compensation_min = updates.compensationMin;
   if (updates.compensationMax !== undefined) updateData.compensation_max = updates.compensationMax;
-  
+  updateData.summary_cache = null;
+
   updateData.updated_at = new Date().toISOString();
 
   const { error } = await supabase
