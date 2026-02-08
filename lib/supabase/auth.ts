@@ -118,13 +118,19 @@ export async function createProfileFromGuestSession(
 ) {
   const supabase = createAdminClient();
 
+  const rawYears = guestSessionData.yearsExperience;
+  const years_experience =
+    rawYears == null || rawYears === ''
+      ? null
+      : Math.floor(Number(rawYears));
+
   const profileData = {
     id: userId,
     email: guestSessionData.email as string,
     full_name: guestSessionData.name as string,
     current_company: guestSessionData.currentCompany as string | null,
     current_role: guestSessionData.currentRole as string | null,
-    years_experience: guestSessionData.yearsExperience as number | null,
+    years_experience: Number.isFinite(years_experience) ? years_experience : null,
     skills: (guestSessionData.skills as string[]) || [],
     daily_work: guestSessionData.dailyWork as string | null,
     reason_for_change: guestSessionData.reasonForChange as string | null,
