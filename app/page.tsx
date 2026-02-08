@@ -498,9 +498,9 @@ function HomePageContent() {
 
       {/* Minimal Header */}
       <header className="relative z-10 border-b bg-background/80 backdrop-blur-sm sticky top-0">
-        <div className="container flex h-16 items-center justify-between">
-          <span className="text-lg font-semibold">parabls</span>
-          <div className="flex items-center gap-2">
+        <div className="container flex h-16 items-center justify-between pl-6 pr-6">
+          <span className="text-2xl font-semibold pl-2">parabls</span>
+          <div className="flex items-center gap-2 pr-6">
             <label htmlFor="chat-model" className="sr-only">
               AI model
             </label>
@@ -567,8 +567,8 @@ function HomePageFallback() {
         <div className="absolute top-1/2 -right-40 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
       </div>
       <header className="relative z-10 border-b bg-background/80 backdrop-blur-sm sticky top-0">
-        <div className="container flex h-16 items-center justify-between">
-          <span className="text-lg font-semibold">parabls</span>
+        <div className="container flex h-16 items-center justify-between pl-6 pr-6">
+          <span className="text-2xl font-semibold pl-2">parabls</span>
         </div>
       </header>
       <div className="flex-1 flex items-center justify-center">
