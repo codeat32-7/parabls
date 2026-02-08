@@ -2,7 +2,6 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -194,9 +193,8 @@ function LoginForm() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
       <div className="w-full max-w-md space-y-6 p-6">
         {/* Logo */}
-        <div className="flex items-center justify-center gap-2">
-          <Image src="/parablr-logo.png" alt="parabls" width={40} height={40} className="h-10 w-10 object-contain" />
-          <span className="text-2xl font-semibold">parabls</span>
+        <div className="flex items-center justify-center">
+          <span className="text-4xl font-semibold">parabls</span>
         </div>
 
         <Card>
