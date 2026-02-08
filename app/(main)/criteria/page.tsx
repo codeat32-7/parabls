@@ -36,6 +36,15 @@ const defaultCriteria: Partial<ScanCriteria> = {
 };
 
 const FALLBACK = 'Not specified yet';
+const CRITERIA_MAPPED_KEY = 'parablr_criteria_mapped';
+
+function isMapped(result: { data?: Partial<ScanCriteria> | null; summaries?: CriteriaSummaries | null }) {
+  const data = result.data;
+  const sum = result.summaries;
+  const hasTitles = (data?.targetTitles?.length ?? 0) > 0;
+  const hasNonFallbackSummary = sum && Object.values(sum).some((v) => v && String(v).trim() !== FALLBACK);
+  return hasTitles || !!hasNonFallbackSummary;
+}
 
 const STORY_SECTIONS: {
   key: keyof CriteriaSummaries;
@@ -53,6 +62,7 @@ export default function CriteriaPage() {
   const [criteria, setCriteria] = useState<Partial<ScanCriteria>>(defaultCriteria);
   const [summaries, setSummaries] = useState<CriteriaSummaries | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showMappingScreen, setShowMappingScreen] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +75,13 @@ export default function CriteriaPage() {
   const [editLoading, setEditLoading] = useState(false);
 
   useEffect(() => {
-    loadCriteria();
+    const alreadyMapped = typeof window !== 'undefined' && sessionStorage.getItem(CRITERIA_MAPPED_KEY) === '1';
+    if (alreadyMapped) {
+      setShowMappingScreen(false);
+      loadCriteria(true);
+    } else {
+      loadCriteria();
+    }
   }, []);
 
   // After first load, if we have no criteria data yet (e.g. just signed up, DB still syncing), poll a few times
@@ -97,6 +113,10 @@ export default function CriteriaPage() {
           setCriteria(defaultCriteria);
         }
         setSummaries(result.summaries ?? null);
+        if (isMapped(result)) {
+          if (typeof window !== 'undefined') sessionStorage.setItem(CRITERIA_MAPPED_KEY, '1');
+          setShowMappingScreen(false);
+        }
       } else {
         setError(result.error || 'Failed to load criteria');
       }
@@ -104,7 +124,7 @@ export default function CriteriaPage() {
       setError('Failed to load criteria');
       console.error('Error loading criteria:', err);
     } finally {
-      if (!silent) setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -205,7 +225,7 @@ export default function CriteriaPage() {
     }
   };
 
-  if (loading) {
+  if (loading && showMappingScreen) {
     return (
       <div className="max-w-4xl flex flex-col items-center justify-center py-16 gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
