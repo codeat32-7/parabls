@@ -11,6 +11,7 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
 export async function POST(request: NextRequest) {
+  let requestSessionId: string | undefined;
   try {
     if (!SUPABASE_URL?.trim() || !SUPABASE_ANON_KEY?.trim()) {
       return NextResponse.json(
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
       email = body.email;
       fullName = body.fullName;
       sessionId = body.sessionId;
+      requestSessionId = body.sessionId;
     } catch (parseErr) {
       await logOnboardingEvent('unknown', 'create_account_error', {
         message: 'Invalid request body',
@@ -172,8 +174,8 @@ export async function POST(request: NextRequest) {
       message.includes('SUPABASE_SERVICE_ROLE_KEY') || message.includes('required for admin')
         ? 'Server configuration error. Add SUPABASE_SERVICE_ROLE_KEY in Vercel (Project Settings → API → service_role).'
         : message;
-    if (typeof sessionId !== 'undefined') {
-      await logOnboardingEvent(sessionId, 'create_account_error', {
+    if (typeof requestSessionId !== 'undefined') {
+      await logOnboardingEvent(requestSessionId, 'create_account_error', {
         message: safeMessage,
       });
     }
