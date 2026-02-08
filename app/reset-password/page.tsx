@@ -2,9 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Image from 'next/image';
 import { Lock, CheckCircle2 } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -97,103 +95,97 @@ function ResetPasswordForm() {
 
   if (!isVerified) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <p className="text-muted-foreground">Verifying your email...</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+        <div className="w-full max-w-md rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6 mx-6">
+          <div className="text-center">
+            <p className="text-white/70">Verifying your email...</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
         <div className="w-full max-w-md space-y-6 p-6">
-          <div className="flex items-center justify-center gap-2">
-            <Image src="/parablr-logo.png" alt="parabls" width={40} height={40} className="h-10 w-10 object-contain" />
-            <span className="text-2xl font-semibold">parabls</span>
+          <div className="flex items-center justify-center">
+            <span className="text-2xl font-semibold text-white">parabls</span>
           </div>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-center space-y-4">
-                <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
-                <h3 className="text-lg font-semibold">Password Set Successfully!</h3>
-                <p className="text-sm text-muted-foreground">
-                  Redirecting you to your dashboard...
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6">
+            <div className="text-center space-y-4">
+              <CheckCircle2 className="h-12 w-12 text-teal-400 mx-auto" />
+              <h3 className="text-lg font-semibold text-white">Password Set Successfully!</h3>
+              <p className="text-sm text-white/70">
+                Redirecting you to your dashboard...
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
+    <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
       <div className="w-full max-w-md space-y-6 p-6">
-        <div className="flex items-center justify-center gap-2">
-          <Image src="/parablr-logo.png" alt="parabls" width={40} height={40} className="h-10 w-10 object-contain" />
-          <span className="text-2xl font-semibold">parabls</span>
+        <div className="flex items-center justify-center">
+          <span className="text-2xl font-semibold text-white">parabls</span>
         </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Lock className="h-5 w-5 text-primary" />
+        <div className="rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6">
+          <div className="space-y-2 mb-4">
+            <h1 className="text-xl font-semibold text-white flex items-center gap-2">
+              <Lock className="h-5 w-5 text-teal-400" />
               Set Your Password
-            </CardTitle>
-            <CardDescription>
+            </h1>
+            <p className="text-sm text-white/70">
               Your email has been verified! Please set a password for your account.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="password">New Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  disabled={isLoading}
-                  required
-                  minLength={6}
-                />
-                <p className="text-xs text-muted-foreground">
-                  At least 6 characters
-                </p>
+            </p>
+          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="password" className="text-white/80">New Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                disabled={isLoading}
+                required
+                minLength={6}
+                className="bg-black/40 border-white/10 text-white placeholder:text-white/50 focus-visible:ring-teal-500/50"
+              />
+              <p className="text-xs text-white/60">At least 6 characters</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword" className="text-white/80">Confirm Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm your password"
+                disabled={isLoading}
+                required
+                minLength={6}
+                className="bg-black/40 border-white/10 text-white placeholder:text-white/50 focus-visible:ring-teal-500/50"
+              />
+            </div>
+            {error && (
+              <div className="text-sm text-red-300 bg-red-500/10 p-3 rounded border border-red-500/20">
+                {error}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm your password"
-                  disabled={isLoading}
-                  required
-                  minLength={6}
-                />
-              </div>
-              {error && (
-                <div className="text-sm text-destructive bg-destructive/10 p-3 rounded">
-                  {error}
-                </div>
-              )}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Setting Password...' : 'Set Password'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+            )}
+            <Button
+              type="submit"
+              className="w-full bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90 disabled:opacity-50"
+              disabled={isLoading}
+            >
+              {isLoading ? 'Setting Password...' : 'Set Password'}
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -202,15 +194,13 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Loading...</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+        <div className="w-full max-w-md rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6 mx-6">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-white/20 border-t-teal-400 mx-auto mb-4" />
+            <p className="text-white/70">Loading...</p>
+          </div>
+        </div>
       </div>
     }>
       <ResetPasswordForm />

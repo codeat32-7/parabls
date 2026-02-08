@@ -1,8 +1,8 @@
 # parablr
 
-**Your AI job scout — Jobs found for you.**
+**parabls** — Jobs found for you.
 
-parablr is a conversation-first AI job search platform. Tell us about yourself through a friendly chat, and we'll find opportunities that actually match who you are.
+Conversation-first AI job search platform. Tell us about yourself through a friendly chat, and we'll find opportunities that actually match who you are. The product is branded **parabls** in the UI; the repo and internal identifiers stay `parablr` for compatibility.
 
 ## Features
 
@@ -108,6 +108,13 @@ proxy.ts         — Route protection (Next.js 16)
 | `/criteria` | Scan Criteria — roles, locations, sectors |
 | `/applications` | Application Review — shortlisted, outreach, rejected |
 | `/resume` | Resume / public profile |
+
+## Recent work & status
+
+See **[CHANGELOG.md](CHANGELOG.md)** for:
+
+- **Current status** — Product name (parabls), design system (Intelligence-grade dark theme on entry flows), which pages use the dark theme, and what’s unchanged.
+- **Change history** — Branding (visual rename, logo), login/reset-password/set-password styling, landing and onboarding dark theme, AIPulseAvatar, Quick Action chips, header layout, and design tokens.
 
 ## Next Steps (Planned)
 

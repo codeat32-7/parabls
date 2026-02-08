@@ -494,7 +494,7 @@ function HomePageContent() {
       <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0">
         <div className="container flex h-16 items-center justify-between pl-6 pr-6">
           <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
-          <div className="flex items-center gap-2 pr-6">
+          <div className="flex items-center gap-2 ml-auto pr-2">
             <label htmlFor="chat-model" className="sr-only">
               AI model
             </label>
