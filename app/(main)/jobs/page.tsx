@@ -120,6 +120,8 @@ function JobsPageContent() {
   useEffect(() => {
     loadJobs();
     loadCriteriaStatus();
+    loadIntelligenceJobs(0, false);
+    loadAllJobs(0, false);
   }, []);
 
   useEffect(() => {
