@@ -273,6 +273,19 @@ function HomePageContent() {
       if (readyForAccount && canCreateAccount && !isCreatingAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
+        try {
+          await fetch('/api/onboarding/log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId,
+              eventType: 'client_ready_for_account',
+              payload: { hasName: !!fullName, hasEmail: !!email },
+            }),
+          });
+        } catch (logErr) {
+          console.warn('[parablr] onboarding log failed', logErr);
+        }
         handleCreateAccountSilently(email, fullName, { conversation: finalMessages, extractedData: updatedExtractedData })
           .then((success) => {
             console.log('[parablr] create-account done', { success });

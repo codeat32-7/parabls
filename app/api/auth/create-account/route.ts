@@ -3,6 +3,7 @@ import { createProfileFromGuestSession } from '@/lib/supabase/auth';
 import { getGuestSession, deleteGuestSession } from '@/lib/db/supabase';
 import { generateSecurePassword } from '@/lib/utils/password';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { logOnboardingEvent } from '@/lib/onboarding-log';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -32,7 +33,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let { email, fullName, sessionId } = await request.json();
+    let email: string;
+    let fullName: string;
+    let sessionId: string;
+    try {
+      const body = await request.json();
+      email = body.email;
+      fullName = body.fullName;
+      sessionId = body.sessionId;
+    } catch (parseErr) {
+      await logOnboardingEvent('unknown', 'create_account_error', {
+        message: 'Invalid request body',
+      });
+      return NextResponse.json(
+        { success: false, error: 'Invalid request body' },
+        { status: 400 }
+      );
+    }
 
     // Normalize: trim and remove spaces from email (AI sometimes returns "i n b a r a j b 91 + josh@gmail.com")
     if (typeof email === 'string') {
@@ -45,11 +62,18 @@ export async function POST(request: NextRequest) {
     console.log('[parablr] create-account: entry', { hasUrl: !!SUPABASE_URL?.trim(), hasAnon: !!SUPABASE_ANON_KEY?.trim(), hasServiceRole: !!SUPABASE_SERVICE_ROLE_KEY?.trim(), sessionIdPrefix: sessionId?.slice?.(0, 12) });
 
     if (!email || !fullName || !sessionId) {
+      await logOnboardingEvent(sessionId || 'unknown', 'create_account_error', {
+        message: 'Email, name, or session ID missing',
+      });
       return NextResponse.json(
         { success: false, error: 'Email, name, and session ID required' },
         { status: 400 }
       );
     }
+
+    await logOnboardingEvent(sessionId, 'create_account_started', {
+      message: 'Request reached API',
+    });
 
     // Generate secure password automatically
     const password = generateSecurePassword();
@@ -58,11 +82,15 @@ export async function POST(request: NextRequest) {
     const guestSession = await getGuestSession(sessionId);
     console.log('[parablr] create-account: guest session', { guestFound: !!guestSession });
     if (!guestSession) {
+      await logOnboardingEvent(sessionId, 'guest_session_missing', {
+        message: 'Session not found or expired',
+      });
       return NextResponse.json(
         { success: false, error: 'Session not found or expired' },
         { status: 404 }
       );
     }
+    await logOnboardingEvent(sessionId, 'guest_session_found', { message: 'Guest session loaded' });
 
     // Create account using admin client to bypass email verification requirement
     const adminSupabase = createAdminClient();
@@ -84,11 +112,16 @@ export async function POST(request: NextRequest) {
             (signUpError as { msg?: string }).msg ||
             'Sign up failed'
           : String(signUpError || 'Failed to create user');
+      await logOnboardingEvent(sessionId, 'user_create_error', {
+        message: msg,
+        payload: { code: (signUpError as { code?: string })?.code },
+      });
       return NextResponse.json(
         { success: false, error: msg },
         { status: 400 }
       );
     }
+    await logOnboardingEvent(sessionId, 'user_created', { message: 'Auth user created' });
 
     const user = signUpData.user;
 
@@ -100,14 +133,19 @@ export async function POST(request: NextRequest) {
         name: fullName,
         conversation: guestSession.conversation,
       });
+      await logOnboardingEvent(sessionId, 'profile_created', { message: 'Profile created' });
     } catch (profileError) {
       console.error('Profile creation error:', profileError);
+      await logOnboardingEvent(sessionId, 'profile_error', {
+        message: profileError instanceof Error ? profileError.message : String(profileError),
+      });
       // Don't fail - profile can be updated later
     }
 
     // Delete guest session
     await deleteGuestSession(sessionId);
 
+    await logOnboardingEvent(sessionId, 'create_account_success', { message: 'Account created, returning temp password' });
     console.log('[parablr] create-account: success', { userId: user.id });
     // Generate a session token for the user so they can login immediately
     // Note: We'll sign them in client-side with the password
@@ -134,6 +172,11 @@ export async function POST(request: NextRequest) {
       message.includes('SUPABASE_SERVICE_ROLE_KEY') || message.includes('required for admin')
         ? 'Server configuration error. Add SUPABASE_SERVICE_ROLE_KEY in Vercel (Project Settings → API → service_role).'
         : message;
+    if (typeof sessionId !== 'undefined') {
+      await logOnboardingEvent(sessionId, 'create_account_error', {
+        message: safeMessage,
+      });
+    }
     return NextResponse.json(
       { success: false, error: safeMessage },
       { status: 500 }
