@@ -240,6 +240,7 @@ export interface PipelineState {
   pendingCheapJobIds: string[];
   pendingMediumJobIds: string[];
   pendingExpensiveJobIds: string[];
+  lastMediumPassedJobIds: string[];
   updatedAt: Date;
 }
 

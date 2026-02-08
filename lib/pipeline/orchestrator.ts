@@ -108,6 +108,7 @@ export async function run(userId: string): Promise<{ ok: boolean; message: strin
     lastStage: 'medium',
     status: 'expensive',
     pendingExpensiveJobIds: passedMedium,
+    lastMediumPassedJobIds: passedMedium,
   });
 
   const result = await runExpensiveBatches(userId, profile, passedMedium);

@@ -111,6 +111,8 @@ export default function JobsPage() {
   // Pipeline tab
   const [pipelineState, setPipelineState] = useState<PipelineStateData | null>(null);
   const [pipelineLoading, setPipelineLoading] = useState(false);
+  const [pipelineMediumJobs, setPipelineMediumJobs] = useState<Job[]>([]);
+  const [pipelineMediumJobsLoading, setPipelineMediumJobsLoading] = useState(false);
 
   useEffect(() => {
     loadJobs();
@@ -218,6 +220,24 @@ export default function JobsPage() {
       setPipelineState(null);
     } finally {
       setPipelineLoading(false);
+    }
+  };
+
+  const loadPipelineMediumJobs = async () => {
+    try {
+      setPipelineMediumJobsLoading(true);
+      const response = await fetch('/api/pipeline/jobs?stage=medium');
+      const result = await response.json();
+      if (result.success) {
+        setPipelineMediumJobs(result.data ?? []);
+      } else {
+        setPipelineMediumJobs([]);
+      }
+    } catch (err) {
+      console.error('Error loading pipeline medium jobs:', err);
+      setPipelineMediumJobs([]);
+    } finally {
+      setPipelineMediumJobsLoading(false);
     }
   };
 
@@ -776,6 +796,50 @@ export default function JobsPage() {
                       On Intelligence: {pipelineState.intelligencePushed}
                     </span>
                   </div>
+                  {pipelineState.mediumPassed > 0 && (
+                    <div className="pt-4 border-t mt-4">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={pipelineMediumJobsLoading}
+                        onClick={loadPipelineMediumJobs}
+                      >
+                        {pipelineMediumJobsLoading ? (
+                          <>
+                            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                            Loading...
+                          </>
+                        ) : pipelineMediumJobs.length > 0 ? (
+                          'Refresh list'
+                        ) : (
+                          `View medium-passed jobs (${pipelineState.mediumPassed})`
+                        )}
+                      </Button>
+                      {pipelineMediumJobs.length > 0 && (
+                        <div className="mt-4 space-y-2 max-h-80 overflow-y-auto">
+                          {pipelineMediumJobs.map((job) => (
+                            <Card key={job.id}>
+                              <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <p className="font-medium text-sm">{job.title}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {job.location ?? '—'} · {job.workMode ?? '—'} · {job.source}
+                                  </p>
+                                </div>
+                                {job.externalUrl && (
+                                  <Button size="sm" variant="ghost" asChild>
+                                    <a href={job.externalUrl} target="_blank" rel="noopener noreferrer">
+                                      View <ExternalLink className="ml-1 h-3 w-3" />
+                                    </a>
+                                  </Button>
+                                )}
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-muted-foreground">No pipeline state yet. Run a scan.</p>

@@ -801,6 +801,7 @@ function mapPipelineStateRow(data: Record<string, unknown>): PipelineState {
     pendingCheapJobIds: (data.pending_cheap_job_ids as string[]) ?? [],
     pendingMediumJobIds: (data.pending_medium_job_ids as string[]) ?? [],
     pendingExpensiveJobIds: (data.pending_expensive_job_ids as string[]) ?? [],
+    lastMediumPassedJobIds: (data.last_medium_passed_job_ids as string[]) ?? [],
     updatedAt: new Date(data.updated_at as string),
   };
 }
@@ -834,6 +835,7 @@ export type PipelineStateUpdate = Partial<{
   pendingCheapJobIds: string[];
   pendingMediumJobIds: string[];
   pendingExpensiveJobIds: string[];
+  lastMediumPassedJobIds: string[];
 }>;
 
 export async function upsertPipelineState(
@@ -856,6 +858,7 @@ export async function upsertPipelineState(
   if (updates.pendingCheapJobIds !== undefined) updateData.pending_cheap_job_ids = updates.pendingCheapJobIds;
   if (updates.pendingMediumJobIds !== undefined) updateData.pending_medium_job_ids = updates.pendingMediumJobIds;
   if (updates.pendingExpensiveJobIds !== undefined) updateData.pending_expensive_job_ids = updates.pendingExpensiveJobIds;
+  if (updates.lastMediumPassedJobIds !== undefined) updateData.last_medium_passed_job_ids = updates.lastMediumPassedJobIds;
 
   const { data, error } = await supabase
     .from('pipeline_state')
@@ -883,6 +886,7 @@ export async function resetPipelineState(userId: string): Promise<PipelineState>
     pendingCheapJobIds: [],
     pendingMediumJobIds: [],
     pendingExpensiveJobIds: [],
+    lastMediumPassedJobIds: [],
   });
 }
 
