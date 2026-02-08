@@ -263,14 +263,29 @@ function HomePageContent() {
         }, 1500);
       }
 
-      // Create account when we have at least name + email and AI says ready. Rest can be added on platform when they scan.
+      // Create account when we have at least name + email and (AI says ready OR client fallback: name+email+role/company/targets and enough messages).
       const rawEmail = String(updatedExtractedData.email ?? '').trim().replace(/\s+/g, '');
       const rawName = String(updatedExtractedData.name ?? '').trim();
       const email = rawEmail;
       const fullName = rawName || 'User';
       const canCreateAccount = hasMinimalDataForAccount(updatedExtractedData) && email.includes('@') && fullName.length > 0;
-      console.log('[parablr] create-account decision', { readyForAccount, canCreateAccount, isCreatingAccount, willCall: !!(readyForAccount && canCreateAccount && !isCreatingAccount) });
-      if (readyForAccount && canCreateAccount && !isCreatingAccount) {
+      const hasRoleOrCompanyOrTargets =
+        !!(updatedExtractedData.currentRole || updatedExtractedData.currentCompany ||
+          (Array.isArray(updatedExtractedData.targetRoles) && updatedExtractedData.targetRoles.length > 0));
+      const clientFallback =
+        canCreateAccount &&
+        hasRoleOrCompanyOrTargets &&
+        finalMessages.length >= 6 &&
+        !readyForAccount;
+      const shouldCreateAccount = canCreateAccount && (readyForAccount || clientFallback) && !isCreatingAccount;
+      console.log('[parablr] create-account decision', {
+        readyForAccount,
+        canCreateAccount,
+        clientFallback,
+        isCreatingAccount,
+        willCall: shouldCreateAccount,
+      });
+      if (shouldCreateAccount) {
         setAccountError(null);
         setIsCreatingAccount(true);
         try {
