@@ -492,9 +492,11 @@ function HomePageContent() {
 
       {/* Minimal Header */}
       <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0">
-        <div className="container flex h-16 items-center justify-between pl-6 pr-6">
-          <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
-          <div className="flex items-center gap-2 ml-auto pr-2">
+        <div className="container flex h-16 items-center pl-6 pr-6">
+          <div className="flex-1 flex items-center">
+            <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
+          </div>
+          <div className="flex-1 flex justify-center">
             <label htmlFor="chat-model" className="sr-only">
               AI model
             </label>
@@ -516,25 +518,25 @@ function HomePageContent() {
                 </option>
               ))}
             </select>
-            <div className="flex items-center gap-2 ml-4">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleStartNewConversation}
-                className="border-white/20 text-white hover:bg-white/10"
-              >
-                Start new conversation
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => router.push('/login')}
-                className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90"
-              >
-                Sign In
-              </Button>
-            </div>
+          </div>
+          <div className="flex-1 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleStartNewConversation}
+              className="border-white/20 bg-black/30 text-white hover:bg-white/10"
+            >
+              Start new conversation
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => router.push('/login')}
+              className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90"
+            >
+              Sign In
+            </Button>
           </div>
         </div>
       </header>

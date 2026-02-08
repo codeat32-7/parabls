@@ -232,7 +232,7 @@ export function ChatInterface({
                 disabled={isLoading || disabled}
                 aria-label={isListening ? 'Stop listening' : 'Start voice input'}
                 aria-pressed={isListening}
-                className={`h-11 w-11 shrink-0 rounded-xl shadow-sm border-white/20 text-white hover:bg-white/10 ${isListening ? 'animate-pulse' : ''}`}
+                className={`h-11 w-11 shrink-0 rounded-xl shadow-sm border-white/20 bg-black/30 text-white hover:bg-white/10 ${isListening ? 'animate-pulse' : ''}`}
               >
                 <Mic className="h-4 w-4" />
               </Button>
