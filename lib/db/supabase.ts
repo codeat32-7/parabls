@@ -13,6 +13,7 @@ import {
   Resume,
   Conversation,
   ChatMessage,
+  PipelineState,
 } from '@/types';
 
 // ============================================
@@ -434,25 +435,55 @@ export async function getJobs(): Promise<Job[]> {
     return [];
   }
 
-  return data.map((j) => ({
-    id: j.id,
-    companyId: j.company_id,
-    externalId: j.external_id,
-    title: j.title,
-    description: j.description,
-    location: j.location,
-    workMode: j.work_mode as Job['workMode'],
-    department: j.department,
-    seniorityLevel: j.seniority_level,
-    requiredSkills: j.required_skills || [],
-    niceToHaveSkills: j.nice_to_have_skills || [],
-    responsibilities: j.responsibilities || [],
-    salaryRange: j.salary_range,
-    externalUrl: j.external_url,
-    source: j.source,
-    postedAt: j.posted_at ? new Date(j.posted_at) : null,
-    scrapedAt: new Date(j.scraped_at),
-  }));
+  return data.map((j) => mapJobRow(j as Record<string, unknown>));
+}
+
+function mapJobRow(j: Record<string, unknown>): Job {
+  return {
+  id: j.id as string,
+  companyId: j.company_id as string,
+  externalId: j.external_id as string,
+  title: j.title as string,
+  description: j.description as string,
+  location: j.location as string | null,
+  workMode: (j.work_mode as Job['workMode']) ?? null,
+  department: j.department as string | null,
+  seniorityLevel: j.seniority_level as string | null,
+  requiredSkills: (j.required_skills as string[]) || [],
+  niceToHaveSkills: (j.nice_to_have_skills as string[]) || [],
+  responsibilities: (j.responsibilities as string[]) || [],
+  salaryRange: j.salary_range as string | null,
+  externalUrl: j.external_url as string | null,
+  source: j.source as string,
+  postedAt: j.posted_at ? new Date(j.posted_at as string) : null,
+  scrapedAt: new Date(j.scraped_at as string),
+  };
+}
+
+export async function getJobsBatch(offset: number, limit: number): Promise<Job[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .order('posted_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data.map((j) => mapJobRow(j as Record<string, unknown>));
+}
+
+export async function getJobsByIds(ids: string[]): Promise<Job[]> {
+  if (ids.length === 0) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('*')
+    .in('id', ids);
+  if (error || !data) return [];
+  return data.map((j) => mapJobRow(j as Record<string, unknown>));
 }
 
 export async function addJobs(jobs: Omit<Job, 'id' | 'scrapedAt'>[]): Promise<Job[]> {
@@ -577,6 +608,41 @@ export async function getUserJobs(userId?: string): Promise<UserJob[]> {
 export async function getUserJobsByStatus(status: string, userId?: string): Promise<UserJob[]> {
   const allJobs = await getUserJobs(userId);
   return allJobs.filter((uj) => uj.status === status);
+}
+
+/** Jobs that are on Intelligence: user_jobs with fit_score in (strong_fit, good_fit), paginated. */
+export async function getIntelligenceJobsBatch(
+  offset: number,
+  limit: number,
+  userId?: string
+): Promise<(Job & { status: string | null; fitScore: UserJob['fitScore']; fitReasoning: string | null; skillMatch: UserJob['skillMatch'] })[]> {
+  const supabase = await createClient();
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return [];
+    userId = user.id;
+  }
+  const { data, error } = await supabase
+    .from('user_jobs')
+    .select('*, jobs(*)')
+    .eq('user_id', userId)
+    .in('fit_score', ['strong_fit', 'good_fit'])
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+
+  if (error || !data) return [];
+  return data
+    .filter((uj): uj is typeof uj & { jobs: NonNullable<typeof uj.jobs> } => uj.jobs != null)
+    .map((uj) => {
+      const j = uj.jobs as Record<string, unknown>;
+      return {
+        ...mapJobRow(j),
+        status: uj.status as string,
+        fitScore: uj.fit_score as UserJob['fitScore'],
+        fitReasoning: uj.fit_reasoning as string | null,
+        skillMatch: uj.skill_match as UserJob['skillMatch'],
+      };
+    });
 }
 
 export async function updateUserJob(
@@ -712,6 +778,112 @@ export async function updateResume(updates: Partial<Resume>): Promise<Resume> {
   }
 
   return getResume(user.id) as Promise<Resume>;
+}
+
+// ============================================
+// Pipeline State Operations
+// ============================================
+
+function mapPipelineStateRow(data: Record<string, unknown>): PipelineState {
+  return {
+    id: data.id as string,
+    userId: data.user_id as string,
+    runId: data.run_id as string,
+    startedAt: new Date(data.started_at as string),
+    lastStage: (data.last_stage as PipelineState['lastStage']) ?? null,
+    cheapProcessed: (data.cheap_processed as number) ?? 0,
+    cheapPassed: (data.cheap_passed as number) ?? 0,
+    mediumProcessed: (data.medium_processed as number) ?? 0,
+    mediumPassed: (data.medium_passed as number) ?? 0,
+    expensiveProcessed: (data.expensive_processed as number) ?? 0,
+    intelligencePushed: (data.intelligence_pushed as number) ?? 0,
+    status: (data.status as PipelineState['status']) ?? 'idle',
+    pendingCheapJobIds: (data.pending_cheap_job_ids as string[]) ?? [],
+    pendingMediumJobIds: (data.pending_medium_job_ids as string[]) ?? [],
+    pendingExpensiveJobIds: (data.pending_expensive_job_ids as string[]) ?? [],
+    updatedAt: new Date(data.updated_at as string),
+  };
+}
+
+export async function getPipelineState(userId?: string): Promise<PipelineState | null> {
+  const supabase = await createClient();
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    userId = user.id;
+  }
+  const { data, error } = await supabase
+    .from('pipeline_state')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
+  if (error || !data) return null;
+  return mapPipelineStateRow(data as Record<string, unknown>);
+}
+
+export type PipelineStateUpdate = Partial<{
+  runId: string;
+  lastStage: PipelineState['lastStage'];
+  cheapProcessed: number;
+  cheapPassed: number;
+  mediumProcessed: number;
+  mediumPassed: number;
+  expensiveProcessed: number;
+  intelligencePushed: number;
+  status: PipelineState['status'];
+  pendingCheapJobIds: string[];
+  pendingMediumJobIds: string[];
+  pendingExpensiveJobIds: string[];
+}>;
+
+export async function upsertPipelineState(
+  userId: string,
+  updates: PipelineStateUpdate
+): Promise<PipelineState> {
+  const supabase = await createClient();
+  const updateData: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (updates.runId !== undefined) updateData.run_id = updates.runId;
+  if (updates.lastStage !== undefined) updateData.last_stage = updates.lastStage;
+  if (updates.cheapProcessed !== undefined) updateData.cheap_processed = updates.cheapProcessed;
+  if (updates.cheapPassed !== undefined) updateData.cheap_passed = updates.cheapPassed;
+  if (updates.mediumProcessed !== undefined) updateData.medium_processed = updates.mediumProcessed;
+  if (updates.mediumPassed !== undefined) updateData.medium_passed = updates.mediumPassed;
+  if (updates.expensiveProcessed !== undefined) updateData.expensive_processed = updates.expensiveProcessed;
+  if (updates.intelligencePushed !== undefined) updateData.intelligence_pushed = updates.intelligencePushed;
+  if (updates.status !== undefined) updateData.status = updates.status;
+  if (updates.pendingCheapJobIds !== undefined) updateData.pending_cheap_job_ids = updates.pendingCheapJobIds;
+  if (updates.pendingMediumJobIds !== undefined) updateData.pending_medium_job_ids = updates.pendingMediumJobIds;
+  if (updates.pendingExpensiveJobIds !== undefined) updateData.pending_expensive_job_ids = updates.pendingExpensiveJobIds;
+
+  const { data, error } = await supabase
+    .from('pipeline_state')
+    .upsert(
+      { user_id: userId, ...updateData },
+      { onConflict: 'user_id' }
+    )
+    .select()
+    .single();
+  if (error) throw error;
+  return mapPipelineStateRow(data as Record<string, unknown>);
+}
+
+export async function resetPipelineState(userId: string): Promise<PipelineState> {
+  return upsertPipelineState(userId, {
+    runId: crypto.randomUUID(),
+    lastStage: null,
+    cheapProcessed: 0,
+    cheapPassed: 0,
+    mediumProcessed: 0,
+    mediumPassed: 0,
+    expensiveProcessed: 0,
+    intelligencePushed: 0,
+    status: 'idle',
+    pendingCheapJobIds: [],
+    pendingMediumJobIds: [],
+    pendingExpensiveJobIds: [],
+  });
 }
 
 // ============================================

@@ -8,11 +8,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { 
-  Briefcase, 
-  MapPin, 
-  Building2, 
-  Clock, 
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Briefcase,
+  MapPin,
+  Building2,
+  Clock,
   ExternalLink,
   ThumbsUp,
   ThumbsDown,
@@ -21,7 +22,10 @@ import {
   AlertCircle,
   Plus,
   X,
-  Target
+  Target,
+  LayoutList,
+  Brain,
+  Filter,
 } from 'lucide-react';
 import { Job } from '@/types';
 
@@ -67,6 +71,19 @@ function fitSortOrder(score: string | null | undefined): number {
 
 type ProfileSlice = { dailyWork: string; yearsExperience: number | null; targetTitles: string[] };
 
+const PAGE_SIZE_ALL = 50;
+const PAGE_SIZE_INTELLIGENCE = 10;
+
+interface PipelineStateData {
+  status: string;
+  cheapProcessed: number;
+  cheapPassed: number;
+  mediumProcessed: number;
+  mediumPassed: number;
+  expensiveProcessed: number;
+  intelligencePushed: number;
+}
+
 export default function JobsPage() {
   const [isScanning, setIsScanning] = useState(false);
   const [isScoring, setIsScoring] = useState(false);
@@ -81,10 +98,27 @@ export default function JobsPage() {
   const [quickSetupNewTitle, setQuickSetupNewTitle] = useState('');
   const [quickSetupDailyWork, setQuickSetupDailyWork] = useState('');
   const [quickSetupYears, setQuickSetupYears] = useState<string>('');
+  // All jobs tab
+  const [allJobs, setAllJobs] = useState<JobWithUserData[]>([]);
+  const [allOffset, setAllOffset] = useState(0);
+  const [allHasMore, setAllHasMore] = useState(true);
+  const [allLoading, setAllLoading] = useState(false);
+  // Intelligence tab
+  const [intelligenceJobs, setIntelligenceJobs] = useState<JobWithUserData[]>([]);
+  const [intelligenceOffset, setIntelligenceOffset] = useState(0);
+  const [intelligenceHasMore, setIntelligenceHasMore] = useState(true);
+  const [intelligenceLoading, setIntelligenceLoading] = useState(false);
+  // Pipeline tab
+  const [pipelineState, setPipelineState] = useState<PipelineStateData | null>(null);
+  const [pipelineLoading, setPipelineLoading] = useState(false);
 
   useEffect(() => {
     loadJobs();
     loadCriteriaStatus();
+  }, []);
+
+  useEffect(() => {
+    loadPipelineState();
   }, []);
 
   const loadCriteriaStatus = async () => {
@@ -104,7 +138,7 @@ export default function JobsPage() {
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch('/api/jobs');
+      const response = await fetch('/api/jobs?view=all&offset=0&limit=' + PAGE_SIZE_ALL);
       const result = await response.json();
       if (result.success) {
         setJobs(result.data || []);
@@ -116,6 +150,74 @@ export default function JobsPage() {
       console.error('Error loading jobs:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAllJobs = async (offset = 0, append = false) => {
+    try {
+      setAllLoading(true);
+      const response = await fetch(
+        `/api/jobs?view=all&offset=${offset}&limit=${PAGE_SIZE_ALL}`
+      );
+      const result = await response.json();
+      if (result.success) {
+        const list = result.data || [];
+        if (append) setAllJobs((prev) => [...prev, ...list]);
+        else setAllJobs(list);
+        setAllHasMore(list.length === PAGE_SIZE_ALL);
+        setAllOffset(offset + list.length);
+      }
+    } catch (err) {
+      console.error('Error loading all jobs:', err);
+    } finally {
+      setAllLoading(false);
+    }
+  };
+
+  const loadIntelligenceJobs = async (offset = 0, append = false) => {
+    try {
+      setIntelligenceLoading(true);
+      const response = await fetch(
+        `/api/jobs?view=intelligence&offset=${offset}&limit=${PAGE_SIZE_INTELLIGENCE}`
+      );
+      const result = await response.json();
+      if (result.success) {
+        const list = result.data || [];
+        if (append) setIntelligenceJobs((prev) => [...prev, ...list]);
+        else setIntelligenceJobs(list);
+        setIntelligenceHasMore(list.length === PAGE_SIZE_INTELLIGENCE);
+        setIntelligenceOffset(offset + list.length);
+      }
+    } catch (err) {
+      console.error('Error loading intelligence jobs:', err);
+    } finally {
+      setIntelligenceLoading(false);
+    }
+  };
+
+  const loadPipelineState = async () => {
+    try {
+      setPipelineLoading(true);
+      const response = await fetch('/api/pipeline/state');
+      const result = await response.json();
+      if (result.success && result.data) {
+        setPipelineState(result.data);
+      } else {
+        setPipelineState({
+          status: 'idle',
+          cheapProcessed: 0,
+          cheapPassed: 0,
+          mediumProcessed: 0,
+          mediumPassed: 0,
+          expensiveProcessed: 0,
+          intelligencePushed: 0,
+        });
+      }
+    } catch (err) {
+      console.error('Error loading pipeline state:', err);
+      setPipelineState(null);
+    } finally {
+      setPipelineLoading(false);
     }
   };
 
@@ -167,6 +269,8 @@ export default function JobsPage() {
       const data = await res.json();
       if (!data.success) {
         setError(data.error || 'Scan failed');
+      } else {
+        setError(null);
       }
     } catch (err) {
       setError('Failed to scan jobs');
@@ -174,6 +278,9 @@ export default function JobsPage() {
     } finally {
       setIsScanning(false);
       loadJobs();
+      loadAllJobs(0, false);
+      loadIntelligenceJobs(0, false);
+      loadPipelineState();
     }
   };
 
@@ -362,7 +469,7 @@ export default function JobsPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
-            {loading ? 'Loading jobs...' : `Showing ${jobs.length} jobs matching your criteria`}
+            {loading ? 'Loading jobs...' : 'Jobs and pipeline'}
           </p>
         </div>
         <div className="flex gap-2">
@@ -370,12 +477,12 @@ export default function JobsPage() {
             {isScanning ? (
               <>
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                Scanning...
+                {pipelineState?.status && pipelineState.status !== 'idle' ? 'Continuing...' : 'Scanning...'}
               </>
             ) : (
               <>
                 <Sparkles className="mr-2 h-4 w-4" />
-                Scan Jobs
+                {pipelineState?.status && pipelineState.status !== 'idle' ? 'Continue pipeline' : 'Scan Jobs'}
               </>
             )}
           </Button>
@@ -399,9 +506,75 @@ export default function JobsPage() {
         </div>
       </div>
 
-      {/* Job Cards */}
+      <Tabs defaultValue="intelligence" className="w-full">
+        <TabsList className="grid w-full max-w-md grid-cols-3">
+          <TabsTrigger value="all" onClick={() => allJobs.length === 0 && loadAllJobs(0, false)}>
+            <LayoutList className="mr-2 h-4 w-4" />
+            All jobs
+          </TabsTrigger>
+          <TabsTrigger value="intelligence" onClick={() => intelligenceJobs.length === 0 && loadIntelligenceJobs(0, false)}>
+            <Brain className="mr-2 h-4 w-4" />
+            Intelligence
+          </TabsTrigger>
+          <TabsTrigger value="pipeline" onClick={() => loadPipelineState()}>
+            <Filter className="mr-2 h-4 w-4" />
+            Pipeline
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="all" className="mt-4">
+          <div className="space-y-4">
+            {allLoading && allJobs.length === 0 ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="p-4">
+                    <Skeleton className="h-5 w-64" />
+                    <Skeleton className="h-4 w-48 mt-2" />
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <>
+                <div className="space-y-2">
+                  {allJobs.map((job) => (
+                    <Card key={job.id}>
+                      <CardContent className="p-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-medium">{job.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {job.location ?? '—'} · {job.workMode ?? '—'} · {job.source}
+                          </p>
+                        </div>
+                        {job.externalUrl && (
+                          <Button size="sm" variant="ghost" asChild>
+                            <a href={job.externalUrl} target="_blank" rel="noopener noreferrer">
+                              View <ExternalLink className="ml-1 h-3 w-3" />
+                            </a>
+                          </Button>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+                {allHasMore && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={allLoading}
+                    onClick={() => loadAllJobs(allOffset, true)}
+                  >
+                    {allLoading ? 'Loading...' : 'Load more'}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="intelligence" className="mt-4">
+      {/* Job Cards (Intelligence) */}
       <div className="space-y-4">
-        {loading || isScanning ? (
+        {intelligenceLoading && intelligenceJobs.length === 0 ? (
           // Loading skeletons
           Array.from({ length: 3 }).map((_, i) => (
             <Card key={i}>
@@ -424,13 +597,13 @@ export default function JobsPage() {
               </CardContent>
             </Card>
           ))
-        ) : jobs.length === 0 ? (
+        ) : intelligenceJobs.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
-              <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">No jobs found</h3>
+              <Brain className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No Intelligence jobs yet</h3>
               <p className="text-muted-foreground text-center mb-4">
-                Start by scanning for jobs or updating your search criteria.
+                Run a scan to classify jobs; strong and good fits will appear here.
               </p>
               <Button onClick={handleScan}>
                 <Sparkles className="mr-2 h-4 w-4" />
@@ -439,7 +612,7 @@ export default function JobsPage() {
             </CardContent>
           </Card>
         ) : (
-          [...jobs]
+          [...intelligenceJobs]
             .sort((a, b) => fitSortOrder(a.fitScore) - fitSortOrder(b.fitScore))
             .map((job) => {
             const fitConfig = job.fitScore
@@ -560,7 +733,57 @@ export default function JobsPage() {
             );
           })
         )}
+                {intelligenceHasMore && intelligenceJobs.length > 0 && (
+                  <Button
+                    variant="outline"
+                    className="w-full mt-4"
+                    disabled={intelligenceLoading}
+                    onClick={() => loadIntelligenceJobs(intelligenceOffset, true)}
+                  >
+                    {intelligenceLoading ? 'Loading...' : 'Load more'}
+                  </Button>
+                )}
       </div>
+        </TabsContent>
+
+        <TabsContent value="pipeline" className="mt-4">
+          <Card>
+            <CardContent className="p-6">
+              {pipelineLoading ? (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  Loading pipeline state...
+                </div>
+              ) : pipelineState ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Funnel from last run. Status: <strong>{pipelineState.status}</strong>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 text-lg">
+                    <span className="rounded-md bg-muted px-3 py-1">
+                      Jobs: {pipelineState.cheapProcessed}
+                    </span>
+                    <span className="text-muted-foreground">→</span>
+                    <span className="rounded-md bg-muted px-3 py-1">
+                      Cheap passed: {pipelineState.cheapPassed}
+                    </span>
+                    <span className="text-muted-foreground">→</span>
+                    <span className="rounded-md bg-muted px-3 py-1">
+                      Medium passed: {pipelineState.mediumPassed}
+                    </span>
+                    <span className="text-muted-foreground">→</span>
+                    <span className="rounded-md bg-primary/10 px-3 py-1 font-medium">
+                      On Intelligence: {pipelineState.intelligencePushed}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">No pipeline state yet. Run a scan.</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

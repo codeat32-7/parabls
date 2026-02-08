@@ -218,6 +218,32 @@ export type RejectionReason =
   | 'other';
 
 // ============================================
+// Pipeline State Types
+// ============================================
+
+export type PipelineStage = 'cheap' | 'medium' | 'expensive';
+export type PipelineStatus = 'fetching' | 'cheap' | 'medium' | 'expensive' | 'idle';
+
+export interface PipelineState {
+  id: string;
+  userId: string;
+  runId: string;
+  startedAt: Date;
+  lastStage: PipelineStage | null;
+  cheapProcessed: number;
+  cheapPassed: number;
+  mediumProcessed: number;
+  mediumPassed: number;
+  expensiveProcessed: number;
+  intelligencePushed: number;
+  status: PipelineStatus;
+  pendingCheapJobIds: string[];
+  pendingMediumJobIds: string[];
+  pendingExpensiveJobIds: string[];
+  updatedAt: Date;
+}
+
+// ============================================
 // Outreach Types
 // ============================================
 
