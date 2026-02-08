@@ -150,10 +150,10 @@ export function ChatInterface({
   const showQuickChips = messages.length <= 2;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0 w-full">
       {/* Messages */}
-      <ScrollArea className="flex-1 px-4">
-        <div className="space-y-6 py-6 max-w-3xl mx-auto">
+      <ScrollArea className="flex-1 min-h-0 px-3 sm:px-4">
+        <div className="space-y-4 sm:space-y-6 py-4 sm:py-6 max-w-3xl mx-auto w-full">
           {messages.map((message) => (
             <div
               key={message.id}
@@ -171,7 +171,7 @@ export function ChatInterface({
                 </Avatar>
               )}
               <div
-                className={`max-w-[85%] ${
+                className={`max-w-[90%] sm:max-w-[85%] ${
                   message.role === 'user'
                     ? 'rounded-2xl px-5 py-3.5 bg-teal-500/20 border border-white/10 text-white shadow-md'
                     : 'rounded-3xl px-5 py-3.5 bg-white/5 backdrop-blur-[20px] border border-white/10 text-white'
@@ -205,24 +205,24 @@ export function ChatInterface({
       </ScrollArea>
 
       {/* Input */}
-      <div className="p-4">
-        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+      <div className="p-3 sm:p-4 w-full shrink-0">
+        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto w-full">
           {showQuickChips && (
-            <div className="flex flex-wrap gap-2 pb-2">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2 pb-2">
               {QUICK_ACTION_CHIPS.map((label) => (
                 <button
                   key={label}
                   type="button"
                   onClick={() => handleChipClick(label)}
                   disabled={isLoading || disabled}
-                  className="rounded-full px-4 py-2 text-sm bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 transition-colors disabled:opacity-50"
+                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 transition-colors disabled:opacity-50"
                 >
                   {label}
                 </button>
               ))}
             </div>
           )}
-          <div className="flex gap-2 rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-2 focus-within:ring-2 focus-within:ring-teal-500/50 focus-within:ring-offset-2 focus-within:ring-offset-transparent">
+          <div className="flex gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-1.5 sm:p-2 focus-within:ring-2 focus-within:ring-teal-500/50 focus-within:ring-offset-2 focus-within:ring-offset-transparent min-w-0">
             {speechSupported && (
               <Button
                 type="button"
@@ -232,7 +232,7 @@ export function ChatInterface({
                 disabled={isLoading || disabled}
                 aria-label={isListening ? 'Stop listening' : 'Start voice input'}
                 aria-pressed={isListening}
-                className={`h-11 w-11 shrink-0 rounded-xl shadow-sm border-white/20 bg-black/30 text-white hover:bg-white/10 ${isListening ? 'animate-pulse' : ''}`}
+                className={`h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-lg sm:rounded-xl shadow-sm border-white/20 bg-black/30 text-white hover:bg-white/10 ${isListening ? 'animate-pulse' : ''}`}
               >
                 <Mic className="h-4 w-4" />
               </Button>
@@ -243,13 +243,13 @@ export function ChatInterface({
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type your message..."
               disabled={isLoading || disabled}
-              className="flex-1 h-11 min-h-11 rounded-xl border border-white/10 bg-black/40 text-white placeholder:text-white/50 shadow-none focus-visible:ring-teal-500/50"
+              className="flex-1 min-w-0 h-10 sm:h-11 min-h-10 sm:min-h-11 rounded-lg sm:rounded-xl border border-white/10 bg-black/40 text-white placeholder:text-white/50 shadow-none focus-visible:ring-teal-500/50 text-sm sm:text-base"
               autoComplete="off"
             />
             <Button
               type="submit"
               disabled={isLoading || disabled || !input.trim()}
-              className="h-11 shrink-0 rounded-xl px-4 bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 shadow-sm hover:opacity-90 disabled:opacity-50 sm:gap-2"
+              className="h-10 sm:h-11 shrink-0 rounded-lg sm:rounded-xl px-3 sm:px-4 bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 shadow-sm hover:opacity-90 disabled:opacity-50 sm:gap-2 text-sm"
             >
               <Send className="h-4 w-4" />
               <span className="hidden sm:inline">Send</span>

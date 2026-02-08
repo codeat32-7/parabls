@@ -439,7 +439,7 @@ function HomePageContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+    <div className="min-h-screen w-full flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
       {/* Full-screen loading when redirecting to platform */}
       {isRedirectingToPlatform && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-black/80 backdrop-blur-sm">
@@ -490,13 +490,13 @@ function HomePageContent() {
         </div>
       )}
 
-      {/* Minimal Header */}
-      <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0">
-        <div className="container flex h-16 items-center pl-6 pr-6">
-          <div className="flex-1 flex items-center">
-            <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
+      {/* Minimal Header - responsive: parabls | dropdown (center) | buttons */}
+      <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0 w-full">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex h-14 sm:h-16 items-center">
+          <div className="flex-1 flex items-center min-w-0">
+            <span className="text-xl sm:text-2xl font-semibold text-white truncate">parabls</span>
           </div>
-          <div className="flex-1 flex justify-center">
+          <div className="flex-1 flex justify-center min-w-0 px-2">
             <label htmlFor="chat-model" className="sr-only">
               AI model
             </label>
@@ -510,7 +510,7 @@ function HomePageContent() {
                   localStorage.setItem(CHAT_MODEL_STORAGE_KEY, id);
                 }
               }}
-              className="text-sm rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-teal-500/50"
+              className="text-xs sm:text-sm rounded-lg border border-white/10 bg-black/40 px-2 sm:px-3 py-1.5 sm:py-2 text-white focus:outline-none focus:ring-2 focus:ring-teal-500/50 w-full max-w-[160px] sm:max-w-[200px]"
             >
               {ALLOWED_CHAT_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -519,21 +519,22 @@ function HomePageContent() {
               ))}
             </select>
           </div>
-          <div className="flex-1 flex items-center justify-end gap-2">
+          <div className="flex-1 flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleStartNewConversation}
-              className="border-white/20 bg-black/30 text-white hover:bg-white/10"
+              className="border-white/20 bg-black/30 text-white hover:bg-white/10 text-xs sm:text-sm px-2 sm:px-3 h-8 sm:h-9 shrink-0"
             >
-              Start new conversation
+              <span className="hidden md:inline">Start new conversation</span>
+              <span className="md:hidden">New</span>
             </Button>
             <Button
               type="button"
               size="sm"
               onClick={() => router.push('/login')}
-              className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90"
+              className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90 text-xs sm:text-sm px-3 sm:px-4 h-8 sm:h-9 shrink-0"
             >
               Sign In
             </Button>
@@ -541,8 +542,8 @@ function HomePageContent() {
         </div>
       </header>
 
-      {/* Chat Interface */}
-      <div className="relative z-10 flex-1 flex flex-col max-w-5xl mx-auto w-full">
+      {/* Chat Interface - full width with constrained content */}
+      <div className="relative z-10 flex-1 flex flex-col min-h-0 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <ChatInterface
           messages={messages}
           onSendMessage={handleSendMessage}
@@ -559,10 +560,10 @@ function HomePageContent() {
 /** Minimal fallback while search params are resolved (fixes prerender / useSearchParams). */
 function HomePageFallback() {
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
-      <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0">
-        <div className="container flex h-16 items-center justify-between pl-6 pr-6">
-          <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
+    <div className="min-h-screen w-full flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+      <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0 w-full">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex h-14 sm:h-16 items-center">
+          <span className="text-xl sm:text-2xl font-semibold text-white">parabls</span>
         </div>
       </header>
       <div className="flex-1 flex items-center justify-center">
