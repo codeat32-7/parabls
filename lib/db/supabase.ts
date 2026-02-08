@@ -453,7 +453,7 @@ function mapJobRow(j: Record<string, unknown>): Job {
   niceToHaveSkills: (j.nice_to_have_skills as string[]) || [],
   responsibilities: (j.responsibilities as string[]) || [],
   salaryRange: j.salary_range as string | null,
-  externalUrl: j.external_url as string | null,
+  externalUrl: (j.external_url as string | null) ?? '',
   source: j.source as string,
   postedAt: j.posted_at ? new Date(j.posted_at as string) : null,
   scrapedAt: new Date(j.scraped_at as string),
