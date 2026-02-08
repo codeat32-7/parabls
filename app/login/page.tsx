@@ -176,8 +176,13 @@ function LoginForm() {
 
   if (isVerifying) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
-        <Card className="w-full max-w-md">
+      <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
+        <div className="absolute inset-0 pointer-events-none" aria-hidden>
+          <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-primary/10 blur-3xl" />
+          <div className="absolute top-1/2 -right-32 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
+          <div className="absolute -bottom-32 left-1/3 w-72 h-72 rounded-full bg-muted/50 blur-3xl" />
+        </div>
+        <Card className="relative z-10 w-full max-w-md">
           <CardContent className="pt-6">
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
@@ -190,8 +195,15 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
-      <div className="w-full max-w-md space-y-6 p-6">
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
+      {/* Art background: soft blurred blobs */}
+      <div className="absolute inset-0 pointer-events-none" aria-hidden>
+        <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute top-1/2 -right-32 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
+        <div className="absolute -bottom-32 left-1/3 w-72 h-72 rounded-full bg-muted/50 blur-3xl" />
+        <div className="absolute top-1/3 right-1/4 w-64 h-64 rounded-full bg-primary/5 blur-3xl" />
+      </div>
+      <div className="relative z-10 w-full max-w-md space-y-6 p-6">
         {/* Logo */}
         <div className="flex items-center justify-center">
           <span className="text-4xl font-semibold">parabls</span>
