@@ -22,7 +22,6 @@ import {
   AlertCircle,
   Plus,
   X,
-  Target,
   LayoutList,
   Brain,
   Filter,
@@ -86,7 +85,6 @@ interface PipelineStateData {
 
 export default function JobsPage() {
   const [isScanning, setIsScanning] = useState(false);
-  const [isScoring, setIsScoring] = useState(false);
   const [jobs, setJobs] = useState<JobWithUserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -312,28 +310,6 @@ export default function JobsPage() {
     await runScan();
   };
 
-  const runClassify = async () => {
-    setIsScoring(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/jobs/score', { method: 'POST' });
-      const data = await res.json();
-      if (!data.success) {
-        setError(data.error || 'Classification failed');
-      } else {
-        await loadJobs();
-        if (data.data?.scored > 0) {
-          setError(null);
-        }
-      }
-    } catch (err) {
-      setError('Failed to classify jobs');
-      console.error(err);
-    } finally {
-      setIsScoring(false);
-    }
-  };
-
   const addQuickSetupTitle = () => {
     const t = quickSetupNewTitle.trim();
     if (t) {
@@ -493,7 +469,7 @@ export default function JobsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={handleScan} disabled={isScanning || isScoring || loading}>
+          <Button onClick={handleScan} disabled={isScanning || loading}>
             {isScanning ? (
               <>
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
@@ -503,23 +479,6 @@ export default function JobsPage() {
               <>
                 <Sparkles className="mr-2 h-4 w-4" />
                 {pipelineState?.status && pipelineState.status !== 'idle' ? 'Continue pipeline' : 'Scan Jobs'}
-              </>
-            )}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={runClassify}
-            disabled={isScanning || isScoring || loading || jobs.length === 0}
-          >
-            {isScoring ? (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                Classifying...
-              </>
-            ) : (
-              <>
-                <Target className="mr-2 h-4 w-4" />
-                Classify jobs
               </>
             )}
           </Button>
@@ -623,7 +582,7 @@ export default function JobsPage() {
               <Brain className="h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-medium mb-2">No Intelligence jobs yet</h3>
               <p className="text-muted-foreground text-center mb-4">
-                Run a scan to classify jobs; strong and good fits will appear here.
+                Run a scan; strong and good fits will appear here.
               </p>
               <Button onClick={handleScan}>
                 <Sparkles className="mr-2 h-4 w-4" />
