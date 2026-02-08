@@ -252,28 +252,29 @@ function HomePageContent() {
       // Short delay so DB write is visible to create-account (serverless / replication)
       await new Promise((r) => setTimeout(r, 400));
 
-      // Cost control: cap onboarding length — show loading then redirect
-      if (finalMessages.length >= MAX_ONBOARDING_MESSAGES) {
-        console.log('[parablr] 24-message cap hit, redirecting to /jobs', { finalCount: finalMessages.length });
-        setIsRedirectingToPlatform(true);
-        setTimeout(() => {
-          router.push('/jobs');
-          router.refresh();
-        }, 1500);
-      }
-
-      // Create account as soon as we have name + email (AI sets readyForAccount, or fallback after name+email exchange).
+      // Create account when AI says ready, or when we hit message cap with name+email (collect what we have and push in).
       const rawEmail = String(updatedExtractedData.email ?? '').trim().replace(/\s+/g, '');
       const rawName = String(updatedExtractedData.name ?? '').trim();
       const email = rawEmail;
       const fullName = rawName || 'User';
       const canCreateAccount = hasMinimalDataForAccount(updatedExtractedData) && email.includes('@') && fullName.length > 0;
-      const clientFallback = canCreateAccount && finalMessages.length >= 4 && !readyForAccount;
-      const shouldCreateAccount = canCreateAccount && (readyForAccount || clientFallback) && !isCreatingAccount;
+      const atMessageCap = finalMessages.length >= MAX_ONBOARDING_MESSAGES;
+
+      // Cost control: at cap without name+email → redirect home (they can continue or sign in)
+      if (atMessageCap && !canCreateAccount) {
+        console.log('[parablr] 24-message cap hit, no name+email, redirecting to /', { finalCount: finalMessages.length });
+        setIsRedirectingToPlatform(true);
+        setTimeout(() => {
+          router.push('/');
+          router.refresh();
+        }, 1500);
+      }
+
+      const shouldCreateAccount = canCreateAccount && (readyForAccount || atMessageCap) && !isCreatingAccount;
       console.log('[parablr] create-account decision', {
         readyForAccount,
+        atMessageCap,
         canCreateAccount,
-        clientFallback,
         willCall: shouldCreateAccount,
       });
       if (shouldCreateAccount) {
