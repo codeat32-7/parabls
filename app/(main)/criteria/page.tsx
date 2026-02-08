@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ import {
   Pencil,
   Loader2,
   Send,
+  Sparkles,
 } from 'lucide-react';
 import { WORK_MODE_OPTIONS } from '@/lib/constants';
 import { ScanCriteria, type WorkMode } from '@/types';
@@ -59,12 +61,14 @@ const STORY_SECTIONS: {
 ];
 
 export default function CriteriaPage() {
+  const router = useRouter();
   const [criteria, setCriteria] = useState<Partial<ScanCriteria>>(defaultCriteria);
   const [summaries, setSummaries] = useState<CriteriaSummaries | null>(null);
   const [loading, setLoading] = useState(true);
   const [showMappingScreen, setShowMappingScreen] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showRerunDialog, setShowRerunDialog] = useState(false);
 
   const [newTitle, setNewTitle] = useState('');
   const [newLocation, setNewLocation] = useState('');
@@ -142,6 +146,7 @@ export default function CriteriaPage() {
       const result = await response.json();
       if (result.success) {
         await loadCriteria(true);
+        setShowRerunDialog(true);
       } else {
         setError(result.error || 'Failed to save');
       }
@@ -216,6 +221,7 @@ export default function CriteriaPage() {
         setSummaries(result.summaries);
         await loadCriteria(true);
         closeEdit();
+        setShowRerunDialog(true);
       }
     } catch (err) {
       setError('Failed to save edit');
@@ -346,6 +352,32 @@ export default function CriteriaPage() {
                 )}
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rerun scan after criteria update */}
+      <Dialog open={showRerunDialog} onOpenChange={setShowRerunDialog}>
+        <DialogContent className="sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>Rerun scan?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Criteria updated. Rerun the pipeline with your new criteria using existing jobs (no ATS sync)?
+          </p>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setShowRerunDialog(false)}>
+              No
+            </Button>
+            <Button
+              onClick={() => {
+                setShowRerunDialog(false);
+                router.push('/jobs?rerun=1');
+              }}
+            >
+              <Sparkles className="mr-2 h-4 w-4" />
+              Yes, rerun
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +26,7 @@ import {
   LayoutList,
   Brain,
   Filter,
+  RotateCw,
 } from 'lucide-react';
 import { Job } from '@/types';
 
@@ -84,7 +86,10 @@ interface PipelineStateData {
 }
 
 export default function JobsPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [isScanning, setIsScanning] = useState(false);
+  const [isRerunning, setIsRerunning] = useState(false);
   const [jobs, setJobs] = useState<JobWithUserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +125,48 @@ export default function JobsPage() {
   useEffect(() => {
     loadPipelineState();
   }, []);
+
+  const hasTriggeredRerunFromUrl = useRef(false);
+
+  const runRerun = async () => {
+    if (criteriaComplete === false) {
+      openQuickSetup();
+      return;
+    }
+    setIsRerunning(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rerun: true }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || 'Rerun failed');
+      } else {
+        setError(null);
+      }
+    } catch (err) {
+      setError('Rerun failed');
+      console.error(err);
+    } finally {
+      setIsRerunning(false);
+      loadJobs();
+      loadAllJobs(0, false);
+      loadIntelligenceJobs(0, false);
+      loadPipelineState();
+    }
+  };
+
+  // When landing with ?rerun=1 (e.g. from criteria page "Yes, rerun"), trigger rerun once and clear param
+  useEffect(() => {
+    if (searchParams.get('rerun') === '1' && !hasTriggeredRerunFromUrl.current) {
+      hasTriggeredRerunFromUrl.current = true;
+      router.replace('/jobs', { scroll: false });
+      runRerun();
+    }
+  }, [searchParams]);
 
   const loadCriteriaStatus = async () => {
     try {
@@ -469,16 +516,43 @@ export default function JobsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={handleScan} disabled={isScanning || loading}>
+          <Button
+            onClick={handleScan}
+            disabled={isScanning || isRerunning || loading}
+            title={isRerunning ? 'Rerun in progress' : undefined}
+          >
             {isScanning ? (
               <>
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                 {pipelineState?.status && pipelineState.status !== 'idle' ? 'Continuing...' : 'Scanning...'}
               </>
+            ) : isRerunning ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Rerunning...
+              </>
             ) : (
               <>
                 <Sparkles className="mr-2 h-4 w-4" />
                 {pipelineState?.status && pipelineState.status !== 'idle' ? 'Continue pipeline' : 'Scan Jobs'}
+              </>
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={runRerun}
+            disabled={isScanning || isRerunning || loading || criteriaComplete === false}
+            title={criteriaComplete === false ? 'Complete criteria first' : 'Run pipeline again with current criteria (no ATS sync)'}
+          >
+            {isRerunning ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Rerunning...
+              </>
+            ) : (
+              <>
+                <RotateCw className="mr-2 h-4 w-4" />
+                Rerun scan
               </>
             )}
           </Button>
@@ -584,10 +658,20 @@ export default function JobsPage() {
               <p className="text-muted-foreground text-center mb-4">
                 Run a scan; strong and good fits will appear here.
               </p>
-              <Button onClick={handleScan}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                Scan Jobs
-              </Button>
+              <div className="flex gap-2">
+                <Button onClick={handleScan} disabled={criteriaComplete === false}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Scan Jobs
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={runRerun}
+                  disabled={isScanning || isRerunning || loading || criteriaComplete === false}
+                >
+                  <RotateCw className="mr-2 h-4 w-4" />
+                  Rerun scan
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ) : (

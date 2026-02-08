@@ -56,14 +56,43 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** POST: Scan jobs. If pipeline has unprocessed work, continues pipeline (no fetch). Else fetches then runs pipeline. */
-export async function POST(_request: NextRequest) {
+/** POST: Scan jobs. If rerun=true, skip ATS sync and run cheap→medium→expensive on existing jobs. Else if unprocessed work, continue; else sync then run. */
+export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let rerun = false;
+    try {
+      const url = new URL(request.url);
+      rerun = url.searchParams.get('rerun') === '1' || url.searchParams.get('rerun') === 'true';
+      if (!rerun && request.body) {
+        const body = await request.json().catch(() => ({}));
+        rerun = !!body?.rerun;
+      }
+    } catch {
+      // ignore
+    }
+
+    if (rerun) {
+      const runResult = await run(user.id);
+      if (!runResult.ok) {
+        return NextResponse.json(
+          { success: false, error: runResult.message },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        data: {
+          rerun: true,
+          message: 'Rerun started with current criteria; using existing jobs.',
+        },
+      });
     }
 
     const unprocessed = await hasUnprocessedWork(user.id);
