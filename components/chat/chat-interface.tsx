@@ -7,6 +7,9 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, Loader2, Mic } from 'lucide-react';
 import { ChatMessage } from '@/types';
+import { AIPulseAvatar } from '@/components/chat/ai-pulse-avatar';
+
+const QUICK_ACTION_CHIPS = ["I'm a Developer", "Market Insights", "Job Matching"] as const;
 
 // Web Speech API types (not in all TS libs)
 interface SpeechRecognitionResult {
@@ -139,6 +142,13 @@ export function ChatInterface({
     await onSendMessage(message);
   };
 
+  const handleChipClick = (label: string) => {
+    if (isLoading || disabled) return;
+    onSendMessage(label);
+  };
+
+  const showQuickChips = messages.length <= 2;
+
   return (
     <div className="flex flex-col h-full">
       {/* Messages */}
@@ -151,25 +161,23 @@ export function ChatInterface({
                 message.role === 'user' ? 'flex-row-reverse' : ''
               }`}
             >
-              <Avatar className="h-9 w-9 shrink-0 ring-2 ring-background">
-                <AvatarFallback
-                  className={
-                    message.role === 'assistant'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted'
-                  }
-                >
-                  {message.role === 'assistant' ? 'S' : 'U'}
-                </AvatarFallback>
-              </Avatar>
+              {message.role === 'assistant' ? (
+                <AIPulseAvatar />
+              ) : (
+                <Avatar className="h-9 w-9 shrink-0 ring-2 ring-white/10">
+                  <AvatarFallback className="bg-white/10 text-white">
+                    U
+                  </AvatarFallback>
+                </Avatar>
+              )}
               <div
                 className={`max-w-[85%] ${
                   message.role === 'user'
-                    ? 'rounded-2xl px-5 py-3.5 bg-primary text-primary-foreground shadow-md'
-                    : 'rounded-3xl px-5 py-3.5 bg-card border shadow-sm'
+                    ? 'rounded-2xl px-5 py-3.5 bg-teal-500/20 border border-white/10 text-white shadow-md'
+                    : 'rounded-3xl px-5 py-3.5 bg-white/5 backdrop-blur-[20px] border border-white/10 text-white'
                 }`}
               >
-                <div className="text-sm whitespace-pre-wrap [&_strong]:font-semibold">
+                <div className="text-sm whitespace-pre-wrap [&_strong]:font-semibold [&_strong]:text-white">
                   {message.content.split(/(\*\*.*?\*\*)/g).map((part, i) =>
                     part.startsWith('**') && part.endsWith('**') ? (
                       <strong key={i}>{part.slice(2, -2)}</strong>
@@ -183,14 +191,10 @@ export function ChatInterface({
           ))}
           {isLoading && (
             <div className="flex gap-3">
-              <Avatar className="h-9 w-9 shrink-0 ring-2 ring-background">
-                <AvatarFallback className="bg-primary text-primary-foreground">
-                  S
-                </AvatarFallback>
-              </Avatar>
-              <div className="rounded-3xl border bg-muted/60 px-5 py-3.5 shadow-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
+              <AIPulseAvatar />
+              <div className="rounded-3xl bg-white/5 backdrop-blur-[20px] border border-white/10 px-5 py-3.5 shadow-sm">
+                <div className="flex items-center gap-2 text-white/70">
+                  <Loader2 className="h-4 w-4 animate-spin text-teal-400" />
                   <span className="text-sm">Thinking...</span>
                 </div>
               </div>
@@ -203,7 +207,22 @@ export function ChatInterface({
       {/* Input */}
       <div className="p-4">
         <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
-          <div className="flex gap-2 rounded-2xl border bg-background shadow-sm p-2 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
+          {showQuickChips && (
+            <div className="flex flex-wrap gap-2 pb-2">
+              {QUICK_ACTION_CHIPS.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => handleChipClick(label)}
+                  disabled={isLoading || disabled}
+                  className="rounded-full px-4 py-2 text-sm bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 transition-colors disabled:opacity-50"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2 rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-2 focus-within:ring-2 focus-within:ring-teal-500/50 focus-within:ring-offset-2 focus-within:ring-offset-transparent">
             {speechSupported && (
               <Button
                 type="button"
@@ -213,7 +232,7 @@ export function ChatInterface({
                 disabled={isLoading || disabled}
                 aria-label={isListening ? 'Stop listening' : 'Start voice input'}
                 aria-pressed={isListening}
-                className={`h-11 w-11 shrink-0 rounded-xl shadow-sm ${isListening ? 'animate-pulse' : 'hover:bg-muted'}`}
+                className={`h-11 w-11 shrink-0 rounded-xl shadow-sm border-white/20 text-white hover:bg-white/10 ${isListening ? 'animate-pulse' : ''}`}
               >
                 <Mic className="h-4 w-4" />
               </Button>
@@ -224,13 +243,13 @@ export function ChatInterface({
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type your message..."
               disabled={isLoading || disabled}
-              className="flex-1 h-11 min-h-11 rounded-xl border-0 bg-transparent shadow-none focus-visible:ring-0"
+              className="flex-1 h-11 min-h-11 rounded-xl border border-white/10 bg-black/40 text-white placeholder:text-white/50 shadow-none focus-visible:ring-teal-500/50"
               autoComplete="off"
             />
             <Button
               type="submit"
               disabled={isLoading || disabled || !input.trim()}
-              className="h-11 shrink-0 rounded-xl px-4 shadow-sm hover:shadow sm:gap-2"
+              className="h-11 shrink-0 rounded-xl px-4 bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 shadow-sm hover:opacity-90 disabled:opacity-50 sm:gap-2"
             >
               <Send className="h-4 w-4" />
               <span className="hidden sm:inline">Send</span>

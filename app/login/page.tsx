@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -176,111 +175,100 @@ function LoginForm() {
 
   if (isVerifying) {
     return (
-      <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
-        <div className="absolute inset-0 pointer-events-none" aria-hidden>
-          <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-primary/10 blur-3xl" />
-          <div className="absolute top-1/2 -right-32 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
-          <div className="absolute -bottom-32 left-1/3 w-72 h-72 rounded-full bg-muted/50 blur-3xl" />
+      <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+        <div className="relative z-10 w-full max-w-md rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6 mx-6">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-white/20 border-t-teal-400 mx-auto mb-4" />
+            <p className="text-white/70">Verifying your email...</p>
+          </div>
         </div>
-        <Card className="relative z-10 w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Verifying your email...</p>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
-      {/* Art background: soft blurred blobs */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden>
-        <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-1/2 -right-32 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
-        <div className="absolute -bottom-32 left-1/3 w-72 h-72 rounded-full bg-muted/50 blur-3xl" />
-        <div className="absolute top-1/3 right-1/4 w-64 h-64 rounded-full bg-primary/5 blur-3xl" />
-      </div>
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
       <div className="relative z-10 w-full max-w-md space-y-6 p-6">
-        {/* Logo */}
         <div className="flex items-center justify-center">
-          <span className="text-4xl font-semibold">parabls</span>
+          <span className="text-4xl font-semibold text-white">parabls</span>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Sign In</CardTitle>
-            <CardDescription>Welcome back! Sign in to access your account.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  disabled={isLoading}
-                  required
-                  autoFocus
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  disabled={isLoading}
-                  required
-                />
-              </div>
-              {error && (
-                <div className="text-sm text-destructive bg-destructive/10 p-3 rounded">
-                  {error}
-                </div>
-              )}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Signing in...' : 'Sign In'}
-              </Button>
-            </form>
-            <div className="mt-6 pt-4 border-t space-y-3 text-center">
-              <p className="text-sm text-muted-foreground">
-                Don&apos;t have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => router.push('/')}
-                  className="text-primary font-medium hover:underline"
-                >
-                  Start a conversation
-                </button>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                <button
-                  type="button"
-                  onClick={openSetPasswordDialog}
-                  className="text-primary hover:underline"
-                >
-                  Set your password
-                </button>
-                {' '}(first-time or forgot)
-              </p>
+        <div className="rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6">
+          <div className="space-y-2 mb-4">
+            <h1 className="text-xl font-semibold text-white">Sign In</h1>
+            <p className="text-sm text-white/70">Welcome back! Sign in to access your account.</p>
+          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-white/80">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                disabled={isLoading}
+                required
+                autoFocus
+                className="bg-black/40 border-white/10 text-white placeholder:text-white/50 focus-visible:ring-teal-500/50"
+              />
             </div>
-          </CardContent>
-        </Card>
+            <div className="space-y-2">
+              <Label htmlFor="password" className="text-white/80">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                disabled={isLoading}
+                required
+                className="bg-black/40 border-white/10 text-white placeholder:text-white/50 focus-visible:ring-teal-500/50"
+              />
+            </div>
+            {error && (
+              <div className="text-sm text-red-300 bg-red-500/10 p-3 rounded border border-red-500/20">
+                {error}
+              </div>
+            )}
+            <Button
+              type="submit"
+              className="w-full bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90 disabled:opacity-50"
+              disabled={isLoading}
+            >
+              {isLoading ? 'Signing in...' : 'Sign In'}
+            </Button>
+          </form>
+          <div className="mt-6 pt-4 border-t border-white/10 space-y-3 text-center">
+            <p className="text-sm text-white/70">
+              Don&apos;t have an account?{' '}
+              <button
+                type="button"
+                onClick={() => router.push('/')}
+                className="text-teal-400 font-medium hover:text-teal-300 hover:underline"
+              >
+                Start a conversation
+              </button>
+            </p>
+            <p className="text-xs text-white/60">
+              <button
+                type="button"
+                onClick={openSetPasswordDialog}
+                className="text-teal-400 hover:text-teal-300 hover:underline"
+              >
+                Set your password
+              </button>
+              {' '}(first-time or forgot)
+            </p>
+          </div>
+        </div>
       </div>
 
       <Dialog open={showSetPassword} onOpenChange={setShowSetPassword}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md bg-white/5 backdrop-blur-[20px] border-white/10 text-white">
           <DialogHeader>
-            <DialogTitle>Set your password</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-white">Set your password</DialogTitle>
+            <DialogDescription className="text-white/70">
               Enter your email and we&apos;ll send you a link to set or reset your password. Use this
               if you signed up but haven&apos;t set a password yet, or forgot it.
             </DialogDescription>
@@ -288,7 +276,7 @@ function LoginForm() {
           {!setPasswordSent ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor="set-password-email">Email</Label>
+                <Label htmlFor="set-password-email" className="text-white/80">Email</Label>
                 <Input
                   id="set-password-email"
                   type="email"
@@ -296,25 +284,39 @@ function LoginForm() {
                   onChange={(e) => setSetPasswordEmail(e.target.value)}
                   placeholder="you@example.com"
                   disabled={setPasswordSending}
+                  className="bg-black/40 border-white/10 text-white placeholder:text-white/50 focus-visible:ring-teal-500/50"
                 />
               </div>
               {setPasswordMessage && (
-                <p className="text-sm text-destructive">{setPasswordMessage}</p>
+                <p className="text-sm text-red-300">{setPasswordMessage}</p>
               )}
               <DialogFooter>
-                <Button variant="outline" onClick={() => setShowSetPassword(false)}>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowSetPassword(false)}
+                  className="border-white/20 text-white hover:bg-white/10"
+                >
                   Cancel
                 </Button>
-                <Button onClick={handleSendSetPasswordLink} disabled={setPasswordSending}>
+                <Button
+                  onClick={handleSendSetPasswordLink}
+                  disabled={setPasswordSending}
+                  className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90 disabled:opacity-50"
+                >
                   {setPasswordSending ? 'Sending...' : 'Send link'}
                 </Button>
               </DialogFooter>
             </>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">{setPasswordMessage}</p>
+              <p className="text-sm text-white/70">{setPasswordMessage}</p>
               <DialogFooter>
-                <Button onClick={() => setShowSetPassword(false)}>OK</Button>
+                <Button
+                  onClick={() => setShowSetPassword(false)}
+                  className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90"
+                >
+                  OK
+                </Button>
               </DialogFooter>
             </>
           )}
@@ -327,15 +329,13 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Loading...</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+        <div className="w-full max-w-md rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6 mx-6">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-white/20 border-t-teal-400 mx-auto mb-4" />
+            <p className="text-white/70">Loading...</p>
+          </div>
+        </div>
       </div>
     }>
       <LoginForm />

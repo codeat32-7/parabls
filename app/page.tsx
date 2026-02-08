@@ -439,23 +439,17 @@ function HomePageContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
-      {/* Inviting background: soft blurred blobs */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden>
-        <div className="absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-1/2 -right-40 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 w-72 h-72 rounded-full bg-muted/40 blur-3xl" />
-      </div>
+    <div className="min-h-screen flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
       {/* Full-screen loading when redirecting to platform */}
       {isRedirectingToPlatform && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm">
-          <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
-          <p className="text-lg font-medium text-foreground">Setting up your account...</p>
-          <p className="text-sm text-muted-foreground">Taking you to your dashboard</p>
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-black/80 backdrop-blur-sm">
+          <Loader2 className="h-10 w-10 animate-spin text-teal-400" aria-hidden />
+          <p className="text-lg font-medium text-white">Setting up your account...</p>
+          <p className="text-sm text-white/70">Taking you to your dashboard</p>
           <div className="mt-4 flex flex-col items-center gap-2">
-            <p className="text-xs text-muted-foreground">If you’re not redirected in a few seconds:</p>
+            <p className="text-xs text-white/60">If you’re not redirected in a few seconds:</p>
             <Button
-              variant="default"
+              className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90"
               onClick={() => { setRedirectStuck(false); setAccountError(null); window.location.href = '/jobs?welcome=1'; }}
             >
               Go to dashboard
@@ -465,7 +459,7 @@ function HomePageContent() {
             <button
               type="button"
               onClick={() => { setIsRedirectingToPlatform(false); setRedirectStuck(false); }}
-              className="text-sm text-muted-foreground underline underline-offset-2 mt-2"
+              className="text-sm text-teal-400 underline underline-offset-2 mt-2"
             >
               Stay on this page
             </button>
@@ -475,20 +469,20 @@ function HomePageContent() {
 
       {/* Creating account indicator (so user knows why they're waiting) */}
       {isCreatingAccount && !isRedirectingToPlatform && (
-        <div className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-primary/20 bg-primary/5 px-4 py-2 text-sm text-foreground">
-          <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden />
+        <div className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-white/10 bg-white/5 backdrop-blur-[20px] px-4 py-2 text-sm text-white">
+          <Loader2 className="h-4 w-4 animate-spin shrink-0 text-teal-400" aria-hidden />
           <span>Creating your account…</span>
         </div>
       )}
 
       {/* Account error banner (e.g. after failed sign-in or redirect back) */}
       {accountError && (
-        <div className="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+        <div className="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
           <span>{accountError}</span>
           <button
             type="button"
             onClick={() => setAccountError(null)}
-            className="shrink-0 rounded px-2 py-1 text-amber-700 hover:bg-amber-100"
+            className="shrink-0 rounded px-2 py-1 text-amber-300 hover:bg-amber-500/20"
             aria-label="Dismiss"
           >
             Dismiss
@@ -497,9 +491,9 @@ function HomePageContent() {
       )}
 
       {/* Minimal Header */}
-      <header className="relative z-10 border-b bg-background/80 backdrop-blur-sm sticky top-0">
+      <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0">
         <div className="container flex h-16 items-center justify-between pl-6 pr-6">
-          <span className="text-2xl font-semibold pl-2">parabls</span>
+          <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
           <div className="flex items-center gap-2 pr-6">
             <label htmlFor="chat-model" className="sr-only">
               AI model
@@ -514,7 +508,7 @@ function HomePageContent() {
                   localStorage.setItem(CHAT_MODEL_STORAGE_KEY, id);
                 }
               }}
-              className="text-sm rounded-lg border border-input bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="text-sm rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-teal-500/50"
             >
               {ALLOWED_CHAT_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -528,6 +522,7 @@ function HomePageContent() {
                 variant="outline"
                 size="sm"
                 onClick={handleStartNewConversation}
+                className="border-white/20 text-white hover:bg-white/10"
               >
                 Start new conversation
               </Button>
@@ -535,6 +530,7 @@ function HomePageContent() {
                 type="button"
                 size="sm"
                 onClick={() => router.push('/login')}
+                className="bg-gradient-to-r from-teal-400 to-indigo-600 text-white border-0 hover:opacity-90"
               >
                 Sign In
               </Button>
@@ -561,18 +557,14 @@ function HomePageContent() {
 /** Minimal fallback while search params are resolved (fixes prerender / useSearchParams). */
 function HomePageFallback() {
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden bg-gradient-to-b from-primary/5 via-background to-primary/10">
-      <div className="absolute inset-0 pointer-events-none" aria-hidden>
-        <div className="absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-1/2 -right-40 w-80 h-80 rounded-full bg-primary/8 blur-3xl" />
-      </div>
-      <header className="relative z-10 border-b bg-background/80 backdrop-blur-sm sticky top-0">
+    <div className="min-h-screen flex flex-col relative overflow-hidden" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
+      <header className="relative z-10 border-b border-white/10 bg-white/5 backdrop-blur-[20px] sticky top-0">
         <div className="container flex h-16 items-center justify-between pl-6 pr-6">
-          <span className="text-2xl font-semibold pl-2">parabls</span>
+          <span className="text-2xl font-semibold pl-2 text-white">parabls</span>
         </div>
       </header>
       <div className="flex-1 flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden />
+        <Loader2 className="h-8 w-8 animate-spin text-teal-400" aria-hidden />
       </div>
     </div>
   );
