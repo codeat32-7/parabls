@@ -48,7 +48,7 @@ export function Header() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
-  const pageInfo = pageTitles[pathname] || { title: 'parablr', description: '' };
+  const pageInfo = pageTitles[pathname] || { title: 'parabls', description: '' };
 
   useEffect(() => {
     // Load user profile

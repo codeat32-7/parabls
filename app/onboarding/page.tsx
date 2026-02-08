@@ -16,7 +16,7 @@ interface Message {
   content: string;
 }
 
-const INITIAL_MESSAGE = `Hey! I'm your parablr assistant—your AI career companion. 👋
+const INITIAL_MESSAGE = `Hey! I'm your parabls assistant—your AI career companion. 👋
 
 I'm here to help you find your next great opportunity. But first, I'd like to understand your background a bit.
 
@@ -129,8 +129,8 @@ Ready to see some opportunities? Let's go! 🚀`,
       <header className="fixed top-0 left-0 right-0 z-50 border-b bg-background/95 backdrop-blur">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
-            <Image src="/parablr-logo.png" alt="parablr" width={36} height={36} className="h-9 w-9 object-contain" />
-            <span className="text-xl font-semibold">parablr</span>
+            <Image src="/parablr-logo.png" alt="parabls" width={36} height={36} className="h-9 w-9 object-contain" />
+            <span className="text-xl font-semibold">parabls</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-sm text-muted-foreground">

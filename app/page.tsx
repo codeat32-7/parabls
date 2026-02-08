@@ -25,7 +25,7 @@ const CHAT_MODEL_STORAGE_KEY = 'parablr_chat_model';
 /** Max conversation length to control onboarding cost (user + assistant messages). ~12 exchanges. */
 const MAX_ONBOARDING_MESSAGES = 24;
 
-const INITIAL_MESSAGE = `Hey! I'm your parablr assistant—your AI job search companion. 👋
+const INITIAL_MESSAGE = `Hey! I'm your parabls assistant—your AI job search companion. 👋
 
 Instead of filling out boring forms, let's just have a conversation. I'll need your name and email to set up your account, and then tell me about yourself — where you work, what you do, what you're looking for.
 
@@ -56,7 +56,7 @@ function sanitizeConversation(messages: ChatMessage[]): ChatMessage[] {
     return { ...msg, content };
   });
   const first = cleaned[0];
-  if (!first || first.role !== 'assistant' || !first.content.includes('parablr')) {
+  if (!first || first.role !== 'assistant' || (!first.content.includes('parablr') && !first.content.includes('parabls'))) {
     return [INITIAL_ASSISTANT_MESSAGE, ...cleaned];
   }
   return cleaned;
@@ -498,8 +498,8 @@ function HomePageContent() {
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
-            <Image src="/parablr-logo.png" alt="parablr" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="text-lg font-semibold">parablr</span>
+            <Image src="/parablr-logo.png" alt="parabls" width={32} height={32} className="h-8 w-8 object-contain" />
+            <span className="text-lg font-semibold">parabls</span>
           </div>
           <div className="flex items-center gap-3">
             <label htmlFor="chat-model" className="text-sm text-muted-foreground sr-only">
@@ -567,8 +567,8 @@ function HomePageFallback() {
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
-            <Image src="/parablr-logo.png" alt="parablr" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="text-lg font-semibold">parablr</span>
+            <Image src="/parablr-logo.png" alt="parabls" width={32} height={32} className="h-8 w-8 object-contain" />
+            <span className="text-lg font-semibold">parabls</span>
           </div>
         </div>
       </header>

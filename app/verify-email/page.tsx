@@ -93,8 +93,8 @@ function VerifyEmailForm() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background via-background to-muted/20">
       <div className="w-full max-w-md space-y-6 p-6">
         <div className="flex items-center justify-center gap-2">
-          <Image src="/parablr-logo.png" alt="parablr" width={40} height={40} className="h-10 w-10 object-contain" />
-          <span className="text-2xl font-semibold">parablr</span>
+          <Image src="/parablr-logo.png" alt="parabls" width={40} height={40} className="h-10 w-10 object-contain" />
+          <span className="text-2xl font-semibold">parabls</span>
         </div>
 
         <Card>

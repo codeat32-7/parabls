@@ -317,7 +317,7 @@ export default function CriteriaPage() {
                     key={i}
                     className={`text-sm ${msg.role === 'user' ? 'text-right' : 'text-left'}`}
                   >
-                    <span className="font-medium">{msg.role === 'user' ? 'You' : 'parablr'}: </span>
+                    <span className="font-medium">{msg.role === 'user' ? 'You' : 'parabls'}: </span>
                     <span className="whitespace-pre-wrap">{msg.content}</span>
                   </div>
                 ))}

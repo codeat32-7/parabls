@@ -8,7 +8,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "parablr - Your AI Job Scout",
+  title: "parabls - Your AI Job Scout",
   description: "AI-powered job search that works for you. Jobs found, not searched.",
 };
 

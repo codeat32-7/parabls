@@ -26,7 +26,7 @@ export function WelcomeModal() {
     <Dialog open={open} onOpenChange={(open) => !open && dismiss()}>
       <DialogContent className="sm:max-w-md" showCloseButton onPointerDownOutside={dismiss}>
         <DialogHeader>
-          <DialogTitle>Welcome to parablr</DialogTitle>
+          <DialogTitle>Welcome to parabls</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
