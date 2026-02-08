@@ -440,10 +440,7 @@ function HomePageContent() {
   };
 
   return (
-    <div
-      className="min-h-screen flex flex-col relative bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: 'url(/background.png)' }}
-    >
+    <div className="min-h-screen flex flex-col relative bg-gradient-to-b from-background via-background to-muted/30">
       {/* Full-screen loading when redirecting to platform */}
       {isRedirectingToPlatform && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm">
@@ -501,8 +498,8 @@ function HomePageContent() {
             <Image src="/parablr-logo.png" alt="parabls" width={32} height={32} className="h-8 w-8 object-contain" />
             <span className="text-lg font-semibold">parabls</span>
           </div>
-          <div className="flex items-center gap-3">
-            <label htmlFor="chat-model" className="text-sm text-muted-foreground sr-only">
+          <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5">
+            <label htmlFor="chat-model" className="sr-only">
               AI model
             </label>
             <select
@@ -515,7 +512,7 @@ function HomePageContent() {
                   localStorage.setItem(CHAT_MODEL_STORAGE_KEY, id);
                 }
               }}
-              className="text-sm rounded-md border border-input bg-background px-2 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="text-sm rounded-lg border border-input bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
               {ALLOWED_CHAT_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -523,21 +520,21 @@ function HomePageContent() {
                 </option>
               ))}
             </select>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleStartNewConversation}
-              className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
             >
               Start new conversation
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="sm"
               onClick={() => router.push('/login')}
-              className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-2"
             >
               Sign In
-            </button>
-            <span className="text-sm text-muted-foreground">Your AI job scout</span>
+            </Button>
           </div>
         </div>
       </header>
@@ -560,10 +557,7 @@ function HomePageContent() {
 /** Minimal fallback while search params are resolved (fixes prerender / useSearchParams). */
 function HomePageFallback() {
   return (
-    <div
-      className="min-h-screen flex flex-col relative bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: 'url(/background.png)' }}
-    >
+    <div className="min-h-screen flex flex-col relative bg-gradient-to-b from-background via-background to-muted/30">
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
