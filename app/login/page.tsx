@@ -238,18 +238,18 @@ function LoginForm() {
                 {isLoading ? 'Signing in...' : 'Sign In'}
               </Button>
             </form>
-            <div className="mt-4 space-y-2 text-center text-sm text-muted-foreground">
-              <p>
+            <div className="mt-6 pt-4 border-t space-y-3 text-center">
+              <p className="text-sm text-muted-foreground">
                 Don&apos;t have an account?{' '}
                 <button
                   type="button"
                   onClick={() => router.push('/')}
-                  className="text-primary hover:underline"
+                  className="text-primary font-medium hover:underline"
                 >
                   Start a conversation
                 </button>
               </p>
-              <p>
+              <p className="text-xs text-muted-foreground">
                 <button
                   type="button"
                   onClick={openSetPasswordDialog}
@@ -257,7 +257,7 @@ function LoginForm() {
                 >
                   Set your password
                 </button>
-                {' '}(e.g. first-time or forgot)
+                {' '}(first-time or forgot)
               </p>
             </div>
           </CardContent>

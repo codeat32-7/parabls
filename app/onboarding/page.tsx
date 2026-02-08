@@ -7,8 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import Image from 'next/image';
-import { Send, Loader2 } from 'lucide-react';
+import { Send, Loader2, ArrowRight } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -122,32 +121,30 @@ Ready to see some opportunities? Let's go! 🚀`,
   };
 
   const progress = Math.min(((currentStep + 1) / CONVERSATION_FLOW.length) * 100, 100);
+  const totalSteps = CONVERSATION_FLOW.length;
+  const stepLabel = currentStep < totalSteps ? `Step ${currentStep + 1} of ${totalSteps}` : 'Complete';
+  const isComplete = currentStep >= totalSteps;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
       {/* Header */}
       <header className="fixed top-0 left-0 right-0 z-50 border-b bg-background/95 backdrop-blur">
-        <div className="container flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Image src="/parablr-logo.png" alt="parabls" width={36} height={36} className="h-9 w-9 object-contain" />
+        <div className="container max-w-2xl mx-auto flex h-16 flex-col justify-center gap-2 px-4">
+          <div className="flex items-center justify-between">
             <span className="text-xl font-semibold">parabls</span>
+            <span className="text-sm text-muted-foreground">{stepLabel}</span>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="text-sm text-muted-foreground">
-              Setting up your profile...
-            </div>
-            <div className="w-32 h-2 bg-muted rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-primary transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+          <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary transition-all duration-500 rounded-full"
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
       </header>
 
       {/* Chat Container */}
-      <main className="container max-w-2xl pt-24 pb-32">
+      <main className="container max-w-2xl mx-auto px-4 pt-24 pb-32">
         <ScrollArea className="h-[calc(100vh-12rem)]" ref={scrollRef}>
           <div className="space-y-6 p-4">
             {messages.map((message) => (
@@ -200,27 +197,43 @@ Ready to see some opportunities? Let's go! 🚀`,
         </ScrollArea>
       </main>
 
-      {/* Input Area */}
-      <div className="fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur p-4">
-        <form onSubmit={handleSubmit} className="container max-w-2xl">
-          <div className="flex gap-2">
-            <Input
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type your response..."
-              disabled={isLoading}
-              className="flex-1"
-              autoComplete="off"
-            />
-            <Button type="submit" disabled={isLoading || !input.trim()}>
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground mt-2 text-center">
-            Your responses help personalize your job search. Everything stays private.
-          </p>
-        </form>
+      {/* Input Area or Completion CTA */}
+      <div className="fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="container max-w-2xl mx-auto">
+          {isComplete ? (
+            <div className="flex flex-col items-center gap-3">
+              <Button
+                size="lg"
+                className="w-full sm:w-auto min-h-11"
+                onClick={() => router.push('/jobs')}
+              >
+                Go to jobs
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+              <p className="text-xs text-muted-foreground">Taking you there automatically in a few seconds...</p>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit}>
+              <div className="flex gap-2">
+                <Input
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Type your response..."
+                  disabled={isLoading}
+                  className="flex-1 min-h-11 py-3"
+                  autoComplete="off"
+                />
+                <Button type="submit" disabled={isLoading || !input.trim()} className="min-h-11 min-w-11 shrink-0">
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2 text-center">
+                Your responses help personalize your job search. Everything stays private.
+              </p>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );
