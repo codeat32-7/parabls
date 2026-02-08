@@ -71,10 +71,18 @@ export function mediumPass(
     id: job.id,
     score: scoreJob(job, targetTitles, includeKeywords, excludeKeywords),
   }));
-  const passed = scored
+  let passed = scored
     .filter((s) => s.score >= threshold)
     .sort((a, b) => b.score - a.score)
     .slice(0, maxOutput)
     .map((s) => s.id);
+  // Fallback: if none pass the threshold, send top N by score (score > 0) so Gemini can still run
+  if (passed.length === 0) {
+    passed = scored
+      .filter((s) => s.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, maxOutput)
+      .map((s) => s.id);
+  }
   return passed;
 }
