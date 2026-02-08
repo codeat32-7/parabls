@@ -232,19 +232,17 @@
   - Seed data: `data/greenhouse-board-tokens.json` (starter list ~30 tokens). Seed script: `npm run seed:greenhouse` (writes to `companies` with `ats_type`, `ats_identifier`). Sync reads board list from DB first via `getCompaniesByAtsType('greenhouse')`; falls back to `boards.ts` / env if no seeded companies.
 - [x] **Scan jobs from seeded companies (Greenhouse)**
   - POST `/api/jobs` runs `syncGreenhouseJobs()`: gets tokens from DB (or fallback), fetches board + jobs from Greenhouse API, upserts `companies` and `jobs`. Jobs page "Scan Jobs" button triggers this. Workable still uses env list.
-- [ ] **Match and rank**
-  - Match and rank jobs per user using profile/criteria (roles, location, work mode, etc.). Later: AI fit scoring (Phase 2).
+- [x] **Match and rank / Classify**
+  - **Classify jobs:** POST `/api/jobs/score` runs AI fit analysis (Gemini) for the current user on jobs that don't have a score yet (up to 15 per request). Stores `fit_score`, `fit_reasoning`, `skill_match` in `user_jobs`. Jobs page has "Classify jobs" button.
+  - Jobs list sorted by fit: strong_fit → good_fit → stretch → poor_fit → unclassified. Fit badge and reasoning shown per job.
 - [ ] **(Optional later)** Search-based URL discovery for session-scoped results only (per RESEARCH.md); do not persist search-derived jobs to DB.
 
 ### Phase 2: AI Fit Scoring
-- [ ] **Fit Analysis**
-  - AI analysis per job (using Gemini)
-  - Score: `strong_fit`, `good_fit`, `stretch`, `poor_fit`
-  - Reasoning, skill match, concerns, highlights
-- [ ] **Job Recommendations**
-  - Show jobs sorted by fit score
-  - Filter by fit level
-  - Highlight why each job matches
+- [x] **Fit Analysis**
+  - AI analysis per job (using Gemini) via "Classify jobs"; score `strong_fit` | `good_fit` | `stretch` | `poor_fit`; reasoning and skill match stored and displayed.
+- [ ] **Job Recommendations (optional enhancements)**
+  - Filter by fit level (e.g. "Strong fit only")
+  - Further highlight why each job matches
 
 ### Phase 3: Application Tracking
 - [x] **Shortlist / reject** — Implemented (PATCH `/api/applications`; Jobs page actions)

@@ -20,7 +20,8 @@ import {
   RefreshCw,
   AlertCircle,
   Plus,
-  X
+  X,
+  Target
 } from 'lucide-react';
 import { Job } from '@/types';
 
@@ -54,10 +55,21 @@ const fitScoreConfig = {
   },
 };
 
+const FIT_ORDER: Record<string, number> = {
+  strong_fit: 0,
+  good_fit: 1,
+  stretch: 2,
+  poor_fit: 3,
+};
+function fitSortOrder(score: string | null | undefined): number {
+  return FIT_ORDER[score ?? ''] ?? 4;
+}
+
 type ProfileSlice = { dailyWork: string; yearsExperience: number | null; targetTitles: string[] };
 
 export default function JobsPage() {
   const [isScanning, setIsScanning] = useState(false);
+  const [isScoring, setIsScoring] = useState(false);
   const [jobs, setJobs] = useState<JobWithUserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -171,6 +183,28 @@ export default function JobsPage() {
       return;
     }
     await runScan();
+  };
+
+  const runClassify = async () => {
+    setIsScoring(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/jobs/score', { method: 'POST' });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || 'Classification failed');
+      } else {
+        await loadJobs();
+        if (data.data?.scored > 0) {
+          setError(null);
+        }
+      }
+    } catch (err) {
+      setError('Failed to classify jobs');
+      console.error(err);
+    } finally {
+      setIsScoring(false);
+    }
   };
 
   const addQuickSetupTitle = () => {
@@ -331,19 +365,38 @@ export default function JobsPage() {
             {loading ? 'Loading jobs...' : `Showing ${jobs.length} jobs matching your criteria`}
           </p>
         </div>
-        <Button onClick={handleScan} disabled={isScanning || loading}>
-          {isScanning ? (
-            <>
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-              Scanning...
-            </>
-          ) : (
-            <>
-              <Sparkles className="mr-2 h-4 w-4" />
-              Scan Jobs
-            </>
-          )}
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={handleScan} disabled={isScanning || isScoring || loading}>
+            {isScanning ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Scanning...
+              </>
+            ) : (
+              <>
+                <Sparkles className="mr-2 h-4 w-4" />
+                Scan Jobs
+              </>
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={runClassify}
+            disabled={isScanning || isScoring || loading || jobs.length === 0}
+          >
+            {isScoring ? (
+              <>
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                Classifying...
+              </>
+            ) : (
+              <>
+                <Target className="mr-2 h-4 w-4" />
+                Classify jobs
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Job Cards */}
@@ -386,7 +439,9 @@ export default function JobsPage() {
             </CardContent>
           </Card>
         ) : (
-          jobs.map((job) => {
+          [...jobs]
+            .sort((a, b) => fitSortOrder(a.fitScore) - fitSortOrder(b.fitScore))
+            .map((job) => {
             const fitConfig = job.fitScore
               ? fitScoreConfig[job.fitScore as keyof typeof fitScoreConfig]
               : null;

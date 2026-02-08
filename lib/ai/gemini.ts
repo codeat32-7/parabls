@@ -269,7 +269,19 @@ JOB:
     };
 
     const responseText = await this.makeRequest(request);
-    return JSON.parse(responseText);
+    const trimmed = responseText.trim();
+    const codeBlockMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const jsonStr = codeBlockMatch ? codeBlockMatch[1].trim() : trimmed;
+    try {
+      return JSON.parse(jsonStr) as FitAnalysisResponse;
+    } catch {
+      const brace = jsonStr.indexOf('{');
+      if (brace !== -1) {
+        const parsed = JSON.parse(jsonStr.slice(brace)) as FitAnalysisResponse;
+        if (parsed?.fitScore && parsed?.reasoning) return parsed;
+      }
+      throw new Error('Invalid fit analysis response');
+    }
   }
 
   // ============================================
