@@ -144,7 +144,7 @@ export async function createProfileFromGuestSession(
 
   const { data, error } = await supabase
     .from('profiles')
-    .insert(profileData)
+    .upsert(profileData, { onConflict: 'id' })
     .select()
     .single();
 
@@ -211,20 +211,25 @@ async function createScanCriteriaFromGuestSession(
   const roleLevels = (guestSessionData.roleLevels as string[]) || [];
   const excludeKeywords = (guestSessionData.excludeKeywords as string[]) || [];
 
-  const { error } = await supabase.from('scan_criteria').insert({
-    user_id: userId,
-    target_titles: targetRoles.length > 0 ? targetRoles : [],
-    include_keywords: skills.length > 0 ? skills : [],
-    exclude_keywords: excludeKeywords.length > 0 ? excludeKeywords : [],
-    role_levels: roleLevels.length > 0 ? roleLevels : [],
-    time_window_days: 30,
-    locations,
-    work_modes: workModes.length > 0 ? workModes : [],
-    industries: industryPrefs.length > 0 ? industryPrefs : [],
-    domains: [],
-    compensation_min: null,
-    compensation_max: null,
-  });
+  const { error } = await supabase
+    .from('scan_criteria')
+    .upsert(
+      {
+        user_id: userId,
+        target_titles: targetRoles.length > 0 ? targetRoles : [],
+        include_keywords: skills.length > 0 ? skills : [],
+        exclude_keywords: excludeKeywords.length > 0 ? excludeKeywords : [],
+        role_levels: roleLevels.length > 0 ? roleLevels : [],
+        time_window_days: 30,
+        locations,
+        work_modes: workModes.length > 0 ? workModes : [],
+        industries: industryPrefs.length > 0 ? industryPrefs : [],
+        domains: [],
+        compensation_min: null,
+        compensation_max: null,
+      },
+      { onConflict: 'user_id' }
+    );
 
   return error ? new Error(error.message) : null;
 }

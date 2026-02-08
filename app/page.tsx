@@ -245,9 +245,8 @@ function HomePageContent() {
       try {
         await saveGuestSessionRemote(sessionId, finalMessages, updatedExtractedData);
       } catch (saveErr) {
-        setMessages((prev) => [...prev, { id: `msg-${Date.now() + 1}`, role: 'assistant', content: saveErr instanceof Error ? saveErr.message : 'Failed to save. Please try again.', timestamp: new Date() }]);
-        setIsLoading(false);
-        return;
+        console.warn('[parablr] guest session save failed, continuing to create-account check', saveErr);
+        // Don't return: still try create-account (session may have saved on server, or we'll get 404 and user can retry)
       }
 
       // Short delay so DB write is visible to create-account (serverless / replication)
@@ -263,26 +262,18 @@ function HomePageContent() {
         }, 1500);
       }
 
-      // Create account when we have at least name + email and (AI says ready OR client fallback: name+email+role/company/targets and enough messages).
+      // Create account as soon as we have name + email (AI sets readyForAccount, or fallback after name+email exchange).
       const rawEmail = String(updatedExtractedData.email ?? '').trim().replace(/\s+/g, '');
       const rawName = String(updatedExtractedData.name ?? '').trim();
       const email = rawEmail;
       const fullName = rawName || 'User';
       const canCreateAccount = hasMinimalDataForAccount(updatedExtractedData) && email.includes('@') && fullName.length > 0;
-      const hasRoleOrCompanyOrTargets =
-        !!(updatedExtractedData.currentRole || updatedExtractedData.currentCompany ||
-          (Array.isArray(updatedExtractedData.targetRoles) && updatedExtractedData.targetRoles.length > 0));
-      const clientFallback =
-        canCreateAccount &&
-        hasRoleOrCompanyOrTargets &&
-        finalMessages.length >= 6 &&
-        !readyForAccount;
+      const clientFallback = canCreateAccount && finalMessages.length >= 4 && !readyForAccount;
       const shouldCreateAccount = canCreateAccount && (readyForAccount || clientFallback) && !isCreatingAccount;
       console.log('[parablr] create-account decision', {
         readyForAccount,
         canCreateAccount,
         clientFallback,
-        isCreatingAccount,
         willCall: shouldCreateAccount,
       });
       if (shouldCreateAccount) {
