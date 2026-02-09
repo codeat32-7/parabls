@@ -54,7 +54,7 @@ Create `.env.local` and add (see `.env.example`):
 | `GEMINI_API_KEY` | Get from [Google AI Studio](https://aistudio.google.com) — required for AI features |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL (when you add Supabase) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
-| `NEXT_PUBLIC_APP_URL` | App URL (e.g. `http://localhost:3000`) |
+| `NEXT_PUBLIC_APP_URL` | App URL (e.g. `http://localhost:3000`) — **Required for password reset** |
 
 ### Vercel Deployment
 
@@ -115,6 +115,11 @@ See **[CHANGELOG.md](CHANGELOG.md)** for:
 
 - **Current status** — Product name (parabls), design system (Intelligence-grade dark theme on entry flows), which pages use the dark theme, and what’s unchanged.
 - **Change history** — Branding (visual rename, logo), login/reset-password/set-password styling, landing and onboarding dark theme, AIPulseAvatar, Quick Action chips, header layout, and design tokens.
+
+## Configuration Guides
+
+- **[PASSWORD_RESET_SETUP.md](PASSWORD_RESET_SETUP.md)** — Complete guide for password reset configuration, troubleshooting redirect issues, and Supabase redirect URL whitelisting
+- **[SUPABASE_SETUP.md](SUPABASE_SETUP.md)** — Database migrations and initial Supabase setup
 
 ## Next Steps (Planned)
 

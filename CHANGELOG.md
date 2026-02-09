@@ -29,6 +29,7 @@
 ### Reset password page (`/reset-password`)
 
 - **Dark theme:** Same as login: radial gradient, glass card for all states (verifying, form, success, loading fallback). Dark inputs, gradient "Set Password" button, text-only "parabls", no logo image. Success state uses teal check icon and white/70 text.
+- **Password reset redirect fix (Feb 2026):** Fixed issue where password reset links redirected to Vercel domain root instead of `/reset-password` page. Updated redirect URL handling to use `NEXT_PUBLIC_APP_URL` environment variable, improved token extraction from URL hash, and added debugging logs. See [PASSWORD_RESET_SETUP.md](./PASSWORD_RESET_SETUP.md) for configuration requirements.
 
 ### Landing page (`/`) and header
 
