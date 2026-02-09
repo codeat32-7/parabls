@@ -148,8 +148,27 @@ function LoginForm() {
       const passwordSet = checkData?.passwordSet ?? false;
 
       const supabase = createClient();
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const redirectTo = `${origin || (process.env.NEXT_PUBLIC_APP_URL ?? '')}/reset-password`;
+      // Use environment variable if available, otherwise fall back to current origin
+      // This ensures production uses the correct Vercel URL
+      // IMPORTANT: This URL must be whitelisted in Supabase Dashboard → Authentication → URL Configuration → Redirect URLs
+      let baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl && typeof window !== 'undefined') {
+        baseUrl = window.location.origin;
+      }
+      if (!baseUrl) {
+        setSetPasswordMessage('Configuration error: App URL not set. Please contact support.');
+        setSetPasswordSending(false);
+        return;
+      }
+      
+      // Ensure URL is absolute with protocol
+      const redirectTo = baseUrl.startsWith('http') 
+        ? `${baseUrl}/reset-password`
+        : `https://${baseUrl}/reset-password`;
+      
+      console.log('[Password Reset] Redirect URL:', redirectTo);
+      console.log('[Password Reset] Make sure this URL is whitelisted in Supabase Dashboard → Authentication → URL Configuration');
+      
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(toSend, {
         redirectTo,
       });

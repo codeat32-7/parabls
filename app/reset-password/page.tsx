@@ -32,6 +32,12 @@ function ResetPasswordForm() {
         const accessToken = hashParams.get('access_token');
         const type = hashParams.get('type');
         
+        console.log('[Reset Password] Hash params:', { 
+          hasAccessToken: !!accessToken, 
+          type,
+          pathname: window.location.pathname 
+        });
+        
         // Password reset links have type=recovery
         if (accessToken && (type === 'recovery' || type === 'signup')) {
           setIsVerifying(true);
@@ -43,6 +49,7 @@ function ResetPasswordForm() {
           });
           
           if (error) {
+            console.error('[Reset Password] Session error:', error);
             setIsVerifying(false);
             setError('Failed to verify reset link. Please request a new one.');
             return;
@@ -55,6 +62,9 @@ function ResetPasswordForm() {
             window.history.replaceState(null, '', window.location.pathname);
             return;
           }
+        } else if (accessToken) {
+          // Has token but wrong type - might be from a different flow
+          console.warn('[Reset Password] Unexpected token type:', type);
         }
       }
       
