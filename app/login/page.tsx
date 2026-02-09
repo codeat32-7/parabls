@@ -149,7 +149,7 @@ function LoginForm() {
 
       const supabase = createClient();
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const redirectTo = `${origin || (process.env.NEXT_PUBLIC_APP_URL ?? '')}/login?redirect=/reset-password`;
+      const redirectTo = `${origin || (process.env.NEXT_PUBLIC_APP_URL ?? '')}/reset-password`;
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(toSend, {
         redirectTo,
       });

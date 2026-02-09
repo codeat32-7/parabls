@@ -20,26 +20,65 @@ function ResetPasswordForm() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   useEffect(() => {
-    const checkVerification = async () => {
+    const checkSession = async () => {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
       
-      if (user?.email_confirmed_at) {
+      // Check for auth tokens in URL hash (from password reset email link)
+      if (typeof window !== 'undefined' && window.location.hash) {
+        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+        const accessToken = hashParams.get('access_token');
+        const type = hashParams.get('type');
+        
+        // Password reset links have type=recovery
+        if (accessToken && (type === 'recovery' || type === 'signup')) {
+          setIsVerifying(true);
+          
+          // Set the session using the token from URL
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: hashParams.get('refresh_token') || '',
+          });
+          
+          if (error) {
+            setIsVerifying(false);
+            setError('Failed to verify reset link. Please request a new one.');
+            return;
+          }
+          
+          if (data.session) {
+            setIsVerified(true);
+            setIsVerifying(false);
+            // Clear the hash from URL
+            window.history.replaceState(null, '', window.location.pathname);
+            return;
+          }
+        }
+      }
+      
+      // Check for existing session
+      const { data: { session, user } } = await supabase.auth.getSession();
+      
+      // If user has a session (from password reset link or already logged in), allow them to set password
+      // Password reset doesn't require email verification
+      if (session && user) {
         setIsVerified(true);
+      } else if (searchParams.get('verified') === 'true') {
+        // Coming from verify-email page, check if email is confirmed
+        if (user?.email_confirmed_at) {
+          setIsVerified(true);
+        } else {
+          router.push('/verify-email');
+        }
       } else {
-        // Not verified, redirect to verify page
-        router.push('/verify-email');
+        // No session and not from verify flow - redirect to login
+        router.push('/login');
       }
     };
     
-    if (searchParams.get('verified') === 'true') {
-      checkVerification();
-    } else {
-      // Check if user is verified
-      checkVerification();
-    }
+    checkSession();
   }, [router, searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -93,12 +132,15 @@ function ResetPasswordForm() {
     }
   };
 
-  if (!isVerified) {
+  if (!isVerified || isVerifying) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: 'radial-gradient(circle at top right, #111827, #000000)' }}>
         <div className="w-full max-w-md rounded-2xl bg-white/5 backdrop-blur-[20px] border border-white/10 p-6 mx-6">
           <div className="text-center">
-            <p className="text-white/70">Verifying your email...</p>
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-white/20 border-t-teal-400 mx-auto mb-4" />
+            <p className="text-white/70">
+              {isVerifying ? 'Verifying reset link...' : 'Verifying your email...'}
+            </p>
           </div>
         </div>
       </div>
