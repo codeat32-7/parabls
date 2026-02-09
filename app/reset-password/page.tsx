@@ -59,14 +59,15 @@ function ResetPasswordForm() {
       }
       
       // Check for existing session
-      const { data: { session, user } } = await supabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       
       // If user has a session (from password reset link or already logged in), allow them to set password
       // Password reset doesn't require email verification
-      if (session && user) {
+      if (session) {
         setIsVerified(true);
       } else if (searchParams.get('verified') === 'true') {
         // Coming from verify-email page, check if email is confirmed
+        const { data: { user } } = await supabase.auth.getUser();
         if (user?.email_confirmed_at) {
           setIsVerified(true);
         } else {
