@@ -46,11 +46,20 @@ function LoginForm() {
     const handleEmailVerification = async () => {
       const supabase = createClient();
       
-      // Check for auth tokens in URL hash (email verification)
+      // Check for auth tokens in URL hash (email verification or password reset)
       if (typeof window !== 'undefined' && window.location.hash) {
         const hashParams = new URLSearchParams(window.location.hash.substring(1));
         const accessToken = hashParams.get('access_token');
-        const _type = hashParams.get('type');
+        const type = hashParams.get('type');
+        const redirectParam = searchParams.get('redirect');
+        
+        // If this is a password reset link (type=recovery) and redirect is /reset-password,
+        // redirect directly to reset-password page with the hash tokens
+        if (accessToken && type === 'recovery' && redirectParam === '/reset-password') {
+          // Preserve the hash tokens and redirect to reset-password page
+          router.push(`/reset-password${window.location.hash}`);
+          return;
+        }
         
         if (accessToken) {
           setIsVerifying(true);
@@ -69,7 +78,7 @@ function LoginForm() {
           
           if (data.session) {
             // User is verified and logged in
-            const redirect = searchParams.get('redirect') || '/jobs';
+            const redirect = redirectParam || '/jobs';
             router.push(redirect);
             router.refresh();
           }
@@ -166,12 +175,20 @@ function LoginForm() {
         ? `${baseUrl}/reset-password`
         : `https://${baseUrl}/reset-password`;
       
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/login/page.tsx:169',message:'Password reset redirect URL construction',data:{baseUrl,redirectTo,envVar:process.env.NEXT_PUBLIC_APP_URL,windowOrigin:typeof window !== 'undefined' ? window.location.origin : 'N/A'},timestamp:Date.now(),runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
+      
       console.log('[Password Reset] Redirect URL:', redirectTo);
       console.log('[Password Reset] Make sure this URL is whitelisted in Supabase Dashboard → Authentication → URL Configuration');
       
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(toSend, {
         redirectTo,
       });
+      
+      // #region agent log
+      fetch('http://127.0.0.1:7242/ingest/21c324d5-2414-46ae-98c7-51ee072e2e49',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'app/login/page.tsx:177',message:'Password reset email sent result',data:{error:resetError?.message || null,errorCode:resetError?.status || null,email:toSend,redirectTo},timestamp:Date.now(),runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+      // #endregion
 
       if (resetError) {
         setSetPasswordMessage(resetError.message || 'Failed to send link.');
