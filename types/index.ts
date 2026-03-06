@@ -21,6 +21,12 @@ export interface UserProfile {
   industryPrefs: string[];
   workModePrefs: WorkMode[];
   riskAppetite: RiskAppetite | null;
+  /** Rich 2-3 sentence narrative of who this person is professionally. Used for AI job matching. */
+  narrativeProfile: string | null;
+  /** Plain-text hints about compensation expectations (e.g. "above 20 LPA"). */
+  compensationSignals: string | null;
+  /** How actively they are job hunting: passive / active / urgent */
+  urgency: 'passive' | 'active' | 'urgent' | null;
   onboardingComplete: boolean;
   /** True after user sets password via reset-password flow; false for new accounts using temp password */
   passwordSetByUser: boolean;
@@ -69,11 +75,16 @@ export type OnboardingField =
   | 'skills'
   | 'yearsExperience'
   | 'reasonForChange'
+  | 'urgency'
   | 'targetRoles'
+  | 'targetRoleSynonyms'
+  | 'functionalKeywords'
   | 'locationPrefs'
   | 'industryPrefs'
   | 'workModePrefs'
-  | 'riskAppetite';
+  | 'riskAppetite'
+  | 'compensationSignals'
+  | 'narrativeProfile';
 
 // ============================================
 // Scan Criteria Types
@@ -83,6 +94,10 @@ export interface ScanCriteria {
   id: string;
   userId: string;
   targetTitles: string[];
+  /** Adjacent/synonymous job titles for broader search — generated during onboarding. */
+  targetRoleSynonyms: string[];
+  /** Functional single words that appear in job titles (e.g. "implementation", "onboarding"). Used by medium pass. */
+  functionalKeywords: string[];
   includeKeywords: string[];
   excludeKeywords: string[];
   roleLevels: RoleLevel[];

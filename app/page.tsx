@@ -217,12 +217,16 @@ function HomePageContent() {
       const { message: aiResponse, extracted = {}, readyForAccount } = result.data ?? {};
       const messageText = typeof aiResponse === 'string' ? aiResponse : (aiResponse ? String(aiResponse) : "I didn't get a clear reply. Please try again.");
 
-      // Only merge what was actually extracted from the user (no suggestions).
-      // Suggestions are for display only — we don't redirect until the user has answered.
-      const updatedExtractedData: Record<string, unknown> = {
-        ...extractedData,
-        ...extracted,
-      };
+      // Smart merge: preserve existing data, only overwrite with non-null/non-empty new values.
+      // The AI prompt instructs the model to omit fields it has no new data for,
+      // but we guard here too — null or empty values must never overwrite real data.
+      const updatedExtractedData: Record<string, unknown> = { ...extractedData };
+      for (const [key, val] of Object.entries(extracted)) {
+        if (val === null || val === undefined) continue;
+        if (Array.isArray(val) && val.length === 0) continue;
+        if (typeof val === 'string' && val.trim() === '') continue;
+        updatedExtractedData[key] = val;
+      }
 
       const assistantMessage: ChatMessage = {
         id: `msg-${Date.now() + 1}`,

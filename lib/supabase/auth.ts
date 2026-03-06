@@ -144,6 +144,9 @@ export async function createProfileFromGuestSession(
     industry_prefs: (guestSessionData.industryPrefs as string[]) || [],
     work_mode_prefs: (guestSessionData.workModePrefs as string[]) || [],
     risk_appetite: guestSessionData.riskAppetite as string | null,
+    narrative_profile: (guestSessionData.narrativeProfile as string) || null,
+    compensation_signals: (guestSessionData.compensationSignals as string) || null,
+    urgency: (guestSessionData.urgency as string) || null,
     onboarding_complete: true,
     password_set_by_user: false,
   };
@@ -217,12 +220,17 @@ async function createScanCriteriaFromGuestSession(
   const roleLevels = (guestSessionData.roleLevels as string[]) || [];
   const excludeKeywords = (guestSessionData.excludeKeywords as string[]) || [];
 
+  const targetRoleSynonyms = (guestSessionData.targetRoleSynonyms as string[]) || [];
+  const functionalKeywords = (guestSessionData.functionalKeywords as string[]) || [];
+
   const { error } = await supabase
     .from('scan_criteria')
     .upsert(
       {
         user_id: userId,
         target_titles: targetRoles.length > 0 ? targetRoles : [],
+        target_role_synonyms: targetRoleSynonyms.length > 0 ? targetRoleSynonyms : [],
+        functional_keywords: functionalKeywords.length > 0 ? functionalKeywords : [],
         include_keywords: skills.length > 0 ? skills : [],
         exclude_keywords: excludeKeywords.length > 0 ? excludeKeywords : [],
         role_levels: roleLevels.length > 0 ? roleLevels : [],
