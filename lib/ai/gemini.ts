@@ -245,6 +245,7 @@ class GeminiClient {
 CANDIDATE PROFILE:
 - Current Role: ${profile.currentRole} at ${profile.currentCompany}
 - Years Experience: ${profile.yearsExperience}
+- Daily Work (what they actually do): ${profile.dailyWork || 'Not specified'}
 - Skills: ${profile.skills.join(', ')}
 - Target Roles: ${profile.targetRoles.join(', ')}
 - Location Preferences: ${profile.locationPrefs?.locations?.join(', ') || 'Flexible'}

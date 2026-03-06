@@ -201,6 +201,8 @@ async function createScanCriteriaFromGuestSession(
   supabase: ReturnType<typeof createAdminClient>
 ): Promise<Error | null> {
   const targetRoles = (guestSessionData.targetRoles as string[]) || [];
+  const targetRoleSynonyms = (guestSessionData.targetRoleSynonyms as string[]) || [];
+  const functionalKeywords = (guestSessionData.functionalKeywords as string[]) || [];
   const skills = (guestSessionData.skills as string[]) || [];
   const rawLocPrefs = guestSessionData.locationPrefs;
   const locations = Array.isArray(rawLocPrefs)
@@ -217,13 +219,18 @@ async function createScanCriteriaFromGuestSession(
   const roleLevels = (guestSessionData.roleLevels as string[]) || [];
   const excludeKeywords = (guestSessionData.excludeKeywords as string[]) || [];
 
+  // target_titles = explicit roles + AI-expanded synonyms (wider net for job matching)
+  const allTargetTitles = [...new Set([...targetRoles, ...targetRoleSynonyms])];
+  // include_keywords = functional job-title words (NOT tool names — those belong only in expensive pass)
+  const allIncludeKeywords = functionalKeywords.length > 0 ? functionalKeywords : skills;
+
   const { error } = await supabase
     .from('scan_criteria')
     .upsert(
       {
         user_id: userId,
-        target_titles: targetRoles.length > 0 ? targetRoles : [],
-        include_keywords: skills.length > 0 ? skills : [],
+        target_titles: allTargetTitles.length > 0 ? allTargetTitles : [],
+        include_keywords: allIncludeKeywords.length > 0 ? allIncludeKeywords : [],
         exclude_keywords: excludeKeywords.length > 0 ? excludeKeywords : [],
         role_levels: roleLevels.length > 0 ? roleLevels : [],
         time_window_days: 30,

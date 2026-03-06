@@ -219,10 +219,13 @@ function HomePageContent() {
 
       // Only merge what was actually extracted from the user (no suggestions).
       // Suggestions are for display only — we don't redirect until the user has answered.
-      const updatedExtractedData: Record<string, unknown> = {
-        ...extractedData,
-        ...extracted,
-      };
+      // Skip null/undefined/empty-array values so a later turn doesn't wipe earlier data.
+      const updatedExtractedData: Record<string, unknown> = { ...extractedData };
+      for (const [key, val] of Object.entries(extracted)) {
+        if (val === null || val === undefined) continue;
+        if (Array.isArray(val) && val.length === 0) continue;
+        updatedExtractedData[key] = val;
+      }
 
       const assistantMessage: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
