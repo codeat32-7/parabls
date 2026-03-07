@@ -108,6 +108,18 @@ Run them in this order:
 - `onboarding_flow_logs`: debug/audit table for account creation events
 - No public RLS — service role only (backend API routes with admin client)
 
+### Job Discovery & AI Fit Scoring (complete)
+- Greenhouse seed data: `data/greenhouse-board-tokens.json` (~30 tokens); `npm run seed:greenhouse` writes to `companies`
+- `POST /api/jobs` runs `syncGreenhouseJobs()` — fetches board + jobs from Greenhouse public API, upserts `companies` and `jobs`; Workable uses env list
+- `POST /api/jobs/score` runs AI fit analysis (`analyzeFit()` via Gemini) on up to 15 unscored jobs per request; stores `fit_score`, `fit_reasoning`, `skill_match` in `user_jobs`
+- Jobs page sorted by fit level: strong_fit → good_fit → stretch → poor_fit → unclassified
+- "Scan Jobs" button triggers sync; "Rerun scan" re-scores without re-syncing ATS
+
+### Criteria Summary Cache (complete)
+- `scan_criteria.summary_cache` (JSONB) stores last AI-generated narrative summaries (migration `006` pending)
+- Cleared on criteria update; regenerated on next `GET /api/criteria`
+- Four sections: What you're looking for / Where and how you work / What you're optimizing for / What you want to avoid
+
 ### Supabase MCP Configuration (added)
 - `.mcp.json` committed to repo (`49f3c82`)
 - References `SUPABASE_ACCESS_TOKEN` env var (user sets this in Claude Code settings)
@@ -160,8 +172,8 @@ Pipeline state tracked in `pipeline_state` table.
 ## Next Steps (Immediate Priority)
 
 1. **Run migrations 003–006** using Supabase MCP tools (first thing in new session with MCP active)
-2. **Build the 3-pass AI pipeline** — wire up `pipeline_state` tracking to cheap/medium/expensive job scoring
-3. **Job discovery** — seed companies (ATS type + identifier), sync jobs from Greenhouse/Workable/Lever
+2. **Wire story-based fields** — after migrations applied, `narrative_profile`, `compensation_signals`, `urgency`, `target_role_synonyms`, `functional_keywords` will actually persist to DB columns
+3. **Build the 3-pass AI pipeline** — wire up `pipeline_state` tracking to cheap/medium/expensive job scoring (`lib/pipeline/cheapPass.ts`, `mediumPass.ts`, `expensivePass.ts`)
 4. **Resume generation** — auto-generate from profile, PDF export
 
 ---
