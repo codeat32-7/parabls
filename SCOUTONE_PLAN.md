@@ -216,15 +216,18 @@
 - [ ] **Run migrations 003–006** using Supabase MCP tools (pending DB apply)
 - [ ] **Wire story-based onboarding fields** — `narrative_profile`, `compensation_signals`, `urgency`, `target_role_synonyms`, `functional_keywords` to actual DB columns (after migrations applied)
 
-### Phase 3: 3-Pass AI Pipeline (designed, not coded)
-Jobs go through three passes to balance cost and quality:
-- **Cheap pass:** Title + work mode match (regex/keyword, no AI); uses `functional_keywords`
-- **Medium pass:** LLM quick scan (Gemini Flash Lite) — reject clear mismatches; track `last_medium_passed_job_ids`
-- **Expensive pass:** Full AI fit analysis (Gemini Pro) — detailed score + reasoning; push to Intelligence tab
-- Pipeline state tracked in `pipeline_state` table (one row per user)
-- [ ] Build `lib/pipeline/cheapPass.ts`, `mediumPass.ts`, `expensivePass.ts`
-- [ ] Wire `pipeline_state` tracking to each pass
-- [ ] API endpoint to trigger pipeline for a user
+### Phase 3: 3-Pass AI Pipeline (coded, blocked on DB migrations)
+All pipeline code is written and ready. Blocked only on `pipeline_state` table not yet applied to live DB.
+
+Files:
+- `lib/pipeline/cheapPass.ts` — geo/work-mode rule filter (no AI)
+- `lib/pipeline/mediumPass.ts` — keyword/title similarity scoring with threshold
+- `lib/pipeline/orchestrator.ts` — chains all three passes; `run()` (fresh) and `continuePipeline()` (resume); goal = 10 jobs on Intelligence tab
+- `app/api/pipeline/state/route.ts` — GET pipeline counters/status for funnel UI
+
+- [x] cheapPass, mediumPass, orchestrator coded
+- [x] `pipeline_state` DB schema designed (migration written)
+- [ ] **Apply migrations 003_pipeline_state.sql + 004** to unblock (one step needed)
 
 ### Phase 4: Application Tracking Enhancements
 - [ ] Notes per job
@@ -295,6 +298,7 @@ parabls/
 ├── lib/
 │   ├── ai/              # Gemini client, summaries, analyzeFit
 │   ├── db/              # Supabase helpers
+│   ├── pipeline/        # cheapPass.ts, mediumPass.ts, orchestrator.ts
 │   ├── supabase/        # Auth & admin clients
 │   └── guest-session.ts
 ├── data/

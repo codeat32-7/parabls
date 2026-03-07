@@ -99,10 +99,12 @@ Run them in this order:
 - Intelligence-grade dark theme: glassmorphism, radial background, AIPulseAvatar, Quick Action chips
 - Reset-password page uses dark theme
 
-### Pipeline State Table (designed, migration not applied)
-- `pipeline_state` table: one row per user, tracks 3-pass AI pipeline (cheap → medium → expensive)
-- Columns: `run_id`, `started_at`, `last_stage`, counters for each pass, `status`, pending job ID lists per pass, `last_medium_passed_job_ids`
-- RLS: users can manage their own row only
+### 3-Pass AI Pipeline (coded, DB migration not yet applied)
+- **Fully coded** — `lib/pipeline/cheapPass.ts`, `mediumPass.ts`, `orchestrator.ts`, `app/api/pipeline/state/route.ts`
+- `cheapPass` — rule-based geo/work-mode filter, no AI
+- `mediumPass` — keyword/title similarity scoring with threshold, no AI
+- Orchestrator — `run()` and `continuePipeline()` chain all three passes; goal = 10 jobs on Intelligence tab
+- `pipeline_state` table: one row per user, tracks run progress; **blocked on migration `003_pipeline_state.sql` + `004` not applied to live DB**
 
 ### Onboarding Flow Logs Table (designed, migration not applied)
 - `onboarding_flow_logs`: debug/audit table for account creation events
@@ -173,7 +175,7 @@ Pipeline state tracked in `pipeline_state` table.
 
 1. **Run migrations 003–006** using Supabase MCP tools (first thing in new session with MCP active)
 2. **Wire story-based fields** — after migrations applied, `narrative_profile`, `compensation_signals`, `urgency`, `target_role_synonyms`, `functional_keywords` will actually persist to DB columns
-3. **Build the 3-pass AI pipeline** — wire up `pipeline_state` tracking to cheap/medium/expensive job scoring (`lib/pipeline/cheapPass.ts`, `mediumPass.ts`, `expensivePass.ts`)
+3. **3-pass pipeline is coded** — `lib/pipeline/` exists; it just needs DB migrations applied to go live
 4. **Resume generation** — auto-generate from profile, PDF export
 
 ---
