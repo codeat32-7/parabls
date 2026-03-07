@@ -1,32 +1,30 @@
 # CLAUDE.md — Project Memory for parabls
 
-> This file is the canonical handoff document for Claude Code sessions.
-> Read this first before touching anything. Update it when significant work is done.
+> Read this first. This is the canonical handoff doc. Update it at the end of every session.
 
 ---
 
 ## Project Identity
 
-- **Name:** parabls (rebranded from parablr/parablr)
-- **Repo owner:** inbarajb91-cloud/parabls
+- **Name:** parabls (rebranded from parablr)
+- **Repo:** inbarajb91-cloud/parabls
 - **Supabase project ref:** `vvlwyhqzdexvbpmmexbb`
-- **Hosting:** Vercel (auto-deploys from main)
+- **Hosting:** Vercel (auto-deploys from `main`)
 - **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres + Auth), Gemini AI
-- **Full project plan:** See `SCOUTONE_PLAN.md` for roadmap, architecture, and status
 
 ---
 
-## Current Branch (Active Development)
+## Active Branch
 
-Working branch: `claude/review-project-docs-JcmFI`
+`claude/review-project-docs-JcmFI`
 
-Always push to this branch. Never push to main without explicit user approval.
+Never push to `main` without explicit user approval.
 
 ---
 
-## Supabase MCP — CRITICAL
+## Supabase MCP
 
-A Supabase MCP server is configured in `.mcp.json`:
+`.mcp.json` is committed. At session start, if `mcp__supabase__*` tools are available — use them to run migrations directly. If not, tell the user to restart Claude Code.
 
 ```json
 {
@@ -34,126 +32,178 @@ A Supabase MCP server is configured in `.mcp.json`:
     "supabase": {
       "type": "stdio",
       "command": "npx",
-      "args": [
-        "-y",
-        "@supabase/mcp-server-supabase@latest",
-        "--access-token",
-        "${SUPABASE_ACCESS_TOKEN}",
-        "--project-ref",
-        "vvlwyhqzdexvbpmmexbb"
-      ]
+      "args": ["-y", "@supabase/mcp-server-supabase@latest",
+               "--access-token", "${SUPABASE_ACCESS_TOKEN}",
+               "--project-ref", "vvlwyhqzdexvbpmmexbb"]
     }
   }
 }
 ```
 
-**The MCP tools load at session start.** If Supabase MCP tools (`mcp__supabase__*`) are available in your session, use them to run migrations directly — no need for the SQL editor. If they are NOT available, tell the user to restart Claude Code.
+`SUPABASE_ACCESS_TOKEN` is set in Claude Code settings (not in `.env`).
 
 ---
 
-## Migration Status — URGENT ACTION NEEDED
+## #1 Priority: Run Pending Migrations
 
-Migrations are in `supabase/migrations/`. The following have been **written but NOT yet applied** to the live Supabase database:
+Migrations are written but **NOT applied** to live DB. Everything below depends on them.
 
-| File | What it does | Applied? |
+| File | What it adds | Applied? |
 |------|-------------|----------|
-| `001_initial_schema.sql` | Core tables | ✅ Applied |
-| `002_add_password_set_by_user.sql` | `profiles.password_set_by_user` boolean | ✅ Applied |
-| `003_enhance_profile_data.sql` | Adds `narrative_profile`, `compensation_signals`, `urgency` to `profiles`; `target_role_synonyms`, `functional_keywords` to `scan_criteria` | ❌ **NOT applied** |
-| `003_pipeline_state.sql` | Creates `pipeline_state` table (one row per user, tracks cheap/medium/expensive pipeline progress) | ❌ **NOT applied** |
-| `004_pipeline_last_medium_passed.sql` | Adds `last_medium_passed_job_ids JSONB` column to `pipeline_state` | ❌ **NOT applied** |
-| `005_onboarding_flow_logs.sql` | Creates `onboarding_flow_logs` table (debug/audit table for account creation flow; service role only) | ❌ **NOT applied** |
-| `006_criteria_summary_cache.sql` | Adds `summary_cache JSONB` column to `scan_criteria` | ❌ **NOT applied** |
+| `001_initial_schema.sql` | Core tables | ✅ |
+| `002_add_password_set_by_user.sql` | `profiles.password_set_by_user` | ✅ |
+| `003_enhance_profile_data.sql` | `narrative_profile`, `compensation_signals`, `urgency` on `profiles`; `target_role_synonyms`, `functional_keywords` on `scan_criteria` | ❌ |
+| `003_pipeline_state.sql` | `pipeline_state` table (3-pass pipeline tracking) | ❌ |
+| `004_pipeline_last_medium_passed.sql` | `last_medium_passed_job_ids` column on `pipeline_state` | ❌ |
+| `005_onboarding_flow_logs.sql` | `onboarding_flow_logs` audit table (service role only) | ❌ |
+| `006_criteria_summary_cache.sql` | `summary_cache JSONB` on `scan_criteria` | ❌ |
 
-**First thing to do in a new session with MCP active:** Run migrations 003 through 006 in order using the Supabase MCP tools.
+Run in order: 003_enhance → 003_pipeline → 004 → 005 → 006.
 
-Run them in this order:
-1. `003_enhance_profile_data.sql`
-2. `003_pipeline_state.sql`
-3. `004_pipeline_last_medium_passed.sql`
-4. `005_onboarding_flow_logs.sql`
-5. `006_criteria_summary_cache.sql`
+> Note: two files both start with `003_` — both must be run.
 
 ---
 
-## What Was Built in This Session
+## What's Built (Complete Code Inventory)
 
-### Story-Based Onboarding (complete)
-- Rebuilt onboarding prompt to be story-driven ("build understanding, not collect inputs")
-- AI extracts: `narrative_profile`, `compensation_signals`, `urgency`, `target_role_synonyms`, `functional_keywords` during conversation
-- Smart merge: new data deep-merges with existing profile (doesn't overwrite)
-- New fields are stored in `profiles` and `scan_criteria` (need migrations 003+ applied)
+### Pages
 
-### Password Reset Flow (complete)
-- `/reset-password` page detects Supabase recovery tokens in the URL hash and redirects correctly
-- `profiles.password_set_by_user` set to `true` after user sets password
-- Sign-out prompt: if `password_set_by_user` is false, modal offers "Set password" or "Sign out anyway"
-- Login page: "Set your password" dialog sends Supabase reset email
+| Route | File | Status |
+|-------|------|--------|
+| `/` | `app/page.tsx` (586 lines) | ✅ Full landing/onboarding chat |
+| `/onboarding` | `app/onboarding/page.tsx` | ✅ Story-driven chat; account creation |
+| `/login` | `app/login/page.tsx` (380 lines) | ✅ Sign in + "Set password" dialog |
+| `/reset-password` | `app/reset-password/page.tsx` (262 lines) | ✅ Detects recovery tokens in URL hash; dark theme |
+| `/verify-email` | `app/verify-email/page.tsx` | ✅ Email verification |
+| `/auth/callback` | `app/auth/callback/route.ts` | ✅ OAuth/email code exchange |
+| `/jobs` | `app/(main)/jobs/page.tsx` (922 lines) | ✅ Job list, fit scores, pipeline state, Scan/Rerun buttons |
+| `/criteria` | `app/(main)/criteria/page.tsx` (480 lines) | ✅ Narrative summaries, edit-by-chat per section |
+| `/applications` | `app/(main)/applications/page.tsx` (359 lines) | ✅ Job status tracking |
+| `/resume` | `app/(main)/resume/page.tsx` (308 lines) | ⚠️ UI built; PDF export not coded |
 
-### Responsive UI polish (complete)
-- Header/content width, padding, mobile header improvements
-- Model dropdown centered, buttons right
-- Chat input/chips responsive
+### API Routes
 
-### Dark Theme (complete)
-- Intelligence-grade dark theme: glassmorphism, radial background, AIPulseAvatar, Quick Action chips
-- Reset-password page uses dark theme
+| Route | Method | What it does |
+|-------|--------|-------------|
+| `/api/auth/create-account` | POST | Creates user from guest session; temp password; auto-confirms email; creates profile + scan_criteria |
+| `/api/auth/check-password-set` | POST | `{ email }` → `{ passwordSet }` |
+| `/api/auth/signout` | POST | Sign out |
+| `/api/auth/callback` | GET | Supabase email/OAuth verification |
+| `/api/profile` | GET/PUT | Fetch/update user profile |
+| `/api/criteria` | GET/PUT | Fetch with AI summaries (cached); PUT clears cache |
+| `/api/criteria/edit` | POST | Multi-turn natural language criteria editing |
+| `/api/jobs` | GET | Paginated jobs with fit scores merged |
+| `/api/jobs` | POST | Sync Greenhouse + Workable → run pipeline |
+| `/api/jobs/score` | POST | Gemini fit analysis on up to 15 unscored jobs |
+| `/api/pipeline/state` | GET | Pipeline counters/status for UI |
+| `/api/pipeline/jobs` | GET | Jobs that passed medium pass (`?stage=medium`) |
+| `/api/chat` | POST | Onboarding chat (Gemini); extracts all profile fields |
+| `/api/applications` | GET/PATCH | List/update job application status |
+| `/api/resume` | GET/PUT | Resume data (generation not coded) |
+| `/api/guest-session` | POST | Save/get/delete guest session |
+| `/api/onboarding/log` | POST | Client-side onboarding event logging |
 
-### 3-Pass AI Pipeline (coded, DB migration not yet applied)
-- **Fully coded** — `lib/pipeline/cheapPass.ts`, `mediumPass.ts`, `orchestrator.ts`, `app/api/pipeline/state/route.ts`
-- `cheapPass` — rule-based geo/work-mode filter, no AI
-- `mediumPass` — keyword/title similarity scoring with threshold, no AI
-- Orchestrator — `run()` and `continuePipeline()` chain all three passes; goal = 10 jobs on Intelligence tab
-- `pipeline_state` table: one row per user, tracks run progress; **blocked on migration `003_pipeline_state.sql` + `004` not applied to live DB**
+### lib/ — Core Logic
 
-### Onboarding Flow Logs Table (designed, migration not applied)
-- `onboarding_flow_logs`: debug/audit table for account creation events
-- No public RLS — service role only (backend API routes with admin client)
+**AI (`lib/ai/`)**
+- `gemini.ts` — GeminiClient; `chat()`, `generateText()`, `analyzeFit()`; supports Flash Lite + Pro; auto-fallback on rate limit
+- `prompts.ts` — Story-driven onboarding system prompt
+- `summaries.ts` — `generateCriteriaSummaries()` → four narrative sections (lookingFor, whereAndHow, optimizingFor, avoid)
 
-### Job Discovery & AI Fit Scoring (complete)
-- Greenhouse seed data: `data/greenhouse-board-tokens.json` (~30 tokens); `npm run seed:greenhouse` writes to `companies`
-- `POST /api/jobs` runs `syncGreenhouseJobs()` — fetches board + jobs from Greenhouse public API, upserts `companies` and `jobs`; Workable uses env list
-- `POST /api/jobs/score` runs AI fit analysis (`analyzeFit()` via Gemini) on up to 15 unscored jobs per request; stores `fit_score`, `fit_reasoning`, `skill_match` in `user_jobs`
-- Jobs page sorted by fit level: strong_fit → good_fit → stretch → poor_fit → unclassified
-- "Scan Jobs" button triggers sync; "Rerun scan" re-scores without re-syncing ATS
+**Database (`lib/db/supabase.ts`)** — ~550+ lines of CRUD:
+- Profile: `getProfile()`, `updateProfile()`
+- Criteria: `getScanCriteria()`, `updateScanCriteria()`, `getCriteriaSummaryCache()`, `setCriteriaSummaryCache()`
+- Jobs: `getJobs()`, `getJobsBatch()`, `getJobsByIds()`, `getIntelligenceJobsBatch()`, `updateUserJob()`
+- Companies: `getCompanyById()`, `getCompaniesByAtsType()`, `upsertCompanyByAts()`
+- Pipeline: `getPipelineState()`, `upsertPipelineState()`, `resetPipelineState()`
+- Guest sessions, conversations, resumes, user jobs
 
-### Criteria Summary Cache (complete)
-- `scan_criteria.summary_cache` (JSONB) stores last AI-generated narrative summaries (migration `006` pending)
-- Cleared on criteria update; regenerated on next `GET /api/criteria`
-- Four sections: What you're looking for / Where and how you work / What you're optimizing for / What you want to avoid
+**Supabase clients (`lib/supabase/`)**
+- `server.ts` — SSR client (anon key)
+- `client.ts` — Browser client
+- `admin.ts` — Service role client (bypasses RLS)
+- `auth.ts` — Auth helpers
+- `middleware.ts` — Session refresh (used by proxy.ts)
 
-### Supabase MCP Configuration (added)
-- `.mcp.json` committed to repo (`49f3c82`)
-- References `SUPABASE_ACCESS_TOKEN` env var (user sets this in Claude Code settings)
-- Project ref: `vvlwyhqzdexvbpmmexbb`
-- MCP was configured at the end of this session; tools were not yet active (session was already running when it was added)
+**3-Pass Pipeline (`lib/pipeline/`)** — Fully coded, blocked on DB migrations only
+- `cheapPass.ts` — Rule-based geo/work-mode filter; no AI; fast
+- `mediumPass.ts` — Keyword/title similarity scoring; threshold 0.5; max 70 output
+- `orchestrator.ts` — Chains all three passes; `run()` (fresh start), `continuePipeline()` (drain pending queue), `hasUnprocessedWork()`; goal = 10 jobs on Intelligence tab
+
+**ATS Integrations**
+- `lib/greenhouse/` — `client.ts`, `sync.ts` (`syncGreenhouseJobs()`), `boards.ts` (reads `data/greenhouse-board-tokens.json`)
+- `lib/workable/` — `client.ts`, `sync.ts` (`syncWorkableJobs()`), `boards.ts` (reads env)
+
+**Other**
+- `lib/hooks/use-user.ts` — `useUser()` hook
+- `lib/utils/password.ts` — `generateSecurePassword()`
+- `lib/guest-session.ts` — Pre-auth guest session helpers
+- `lib/onboarding-log.ts` — `logOnboardingEvent()` → writes to `onboarding_flow_logs`
+
+### Components
+
+- `components/chat/chat-interface.tsx` — Multi-turn chat UI; model selector; extracts profile JSON
+- `components/chat/ai-pulse-avatar.tsx` — Animated glassmorphism AI avatar
+- `components/auth/` — Create-account modal, welcome modal, email verification reminder
+- `components/layout/header.tsx` — Top nav; user menu; sign out with password-set prompt
+- `components/layout/sidebar.tsx` — Route navigation
+- `components/ui/` — Full shadcn/ui set (button, input, dialog, badge, tabs, etc.) + error-boundary
+
+### Data & Scripts
+
+- `data/greenhouse-board-tokens.json` — ~30 Greenhouse board tokens (Stripe, Notion, Figma, Discord, Spotify, etc.)
+- `scripts/seed-greenhouse-companies.ts` — `npm run seed:greenhouse` → writes tokens to `companies` table
+
+### Config
+
+- `proxy.ts` — Next.js 16 route protection; guards `/jobs`, `/criteria`, `/applications`, `/resume`
+- `.mcp.json` — Supabase MCP config
+- `vitest.config.ts` — Unit tests for summaries, DB helpers, criteria merge
 
 ---
 
-## Key Architecture Notes
+## Database Schema (Full)
 
-### 3-Pass AI Pipeline (designed, not yet coded)
-Jobs go through three passes to balance cost and quality:
-- **Cheap pass:** Title + work mode match (regex/keyword, no AI)
-- **Medium pass:** LLM quick scan (Gemini Flash Lite) — reject clear mismatches
-- **Expensive pass:** Full AI fit analysis (Gemini Pro) — detailed score + reasoning
+### Applied Tables (001 + 002)
 
-Pipeline state tracked in `pipeline_state` table.
+**profiles** — `id, email, full_name, current_company, current_role, years_experience, skills[], daily_work, reason_for_change, target_roles[], location_prefs JSONB, work_mode_prefs[], industry_prefs[], risk_appetite, onboarding_complete, password_set_by_user`
 
-### Criteria Summaries
-- `scan_criteria.summary_cache` stores the last AI-generated narrative summaries
-- Cache is cleared (set to `null`) when criteria are updated
-- Next `GET /api/criteria` regenerates and re-caches
-- Four sections: "What you're looking for", "Where and how you work", "What you're optimizing for", "What you want to avoid"
+**scan_criteria** — `id, user_id, target_titles[], include_keywords[], exclude_keywords[], role_levels[], locations[], work_modes[], industries[], compensation_min, compensation_max, time_window_days`
+
+**companies** — `id, name, slug, ats_type, ats_identifier, career_page_url, sectors[], stage, employee_range, hq_location`
+
+**jobs** — `id, company_id, external_id, title, description, location, work_mode, department, required_skills[], salary_range, external_url, source, posted_at`
+
+**user_jobs** — `id, user_id, job_id, status, fit_score, fit_reasoning, skill_match JSONB`
+
+**conversations, guest_sessions, user_companies, outreach, resumes** — Supporting tables
+
+### Pending Columns/Tables (003–006, not applied)
+
+**profiles** gains: `narrative_profile TEXT`, `compensation_signals TEXT`, `urgency TEXT`
+
+**scan_criteria** gains: `target_role_synonyms TEXT[]`, `functional_keywords TEXT[]`, `summary_cache JSONB`
+
+**pipeline_state** (new table): `user_id UNIQUE, run_id, started_at, last_stage, cheap_processed, cheap_passed, medium_processed, medium_passed, expensive_processed, intelligence_pushed, status, pending_cheap_job_ids JSONB, pending_medium_job_ids JSONB, pending_expensive_job_ids JSONB, last_medium_passed_job_ids JSONB` — RLS: own row only
+
+**onboarding_flow_logs** (new table): `session_id, event_type, message, payload JSONB` — Service role only, no public RLS
+
+---
+
+## Auth & Key Flows
+
+### Account Creation
+1. User chats on `/onboarding`; AI extracts: name, email, currentRole, dailyWork, targetRoles, synonyms, keywords, locationPrefs, workModePrefs, urgency, narrativeProfile, compensationSignals
+2. `POST /api/auth/create-account` — creates Supabase user (auto-confirm, temp password); creates profile + scan_criteria; logs to onboarding_flow_logs
+3. User redirected to `/jobs`
+
+### Password Flow
+- `profiles.password_set_by_user` = false on creation
+- Sign-out prompt: if false → modal offers "Set password" or "Sign out anyway"
+- Login: "Set your password" → sends Supabase reset email → `/reset-password` detects token in URL hash → sets password → sets flag to true
 
 ### Route Protection
-- `proxy.ts` (Next.js 16) protects `/jobs`, `/criteria`, `/applications`, `/resume`
-- Unauthenticated users redirected to `/`
-
-### Auth Client Pattern
-- `lib/supabase/auth.ts` — browser/SSR client (anon key)
-- Admin client uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS for server-side ops
-- Env var fallback: also checks `SUPABASE_SECRET_KEY` (Vercel integration naming)
+`proxy.ts` guards `/jobs`, `/criteria`, `/applications`, `/resume` → redirects unauthenticated to `/`; redirects authenticated away from `/` to `/jobs`
 
 ---
 
@@ -165,24 +215,37 @@ Pipeline state tracked in `pipeline_state` table.
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Supabase anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | ✅ | Server-only; also checked as `SUPABASE_SECRET_KEY` |
-| `SUPABASE_ACCESS_TOKEN` | ✅ for MCP | Set in Claude Code settings (not in .env) |
+| `SUPABASE_ACCESS_TOKEN` | MCP only | Set in Claude Code settings, not `.env` |
 | `GEMINI_MODEL` | Optional | Default: `gemini-2.5-flash-lite` |
-| `NEXT_PUBLIC_APP_URL` | Optional | For links |
+| `NEXT_PUBLIC_APP_URL` | Optional | For links in emails |
 
 ---
 
-## Next Steps (Immediate Priority)
+## What's NOT Built Yet
 
-1. **Run migrations 003–006** using Supabase MCP tools (first thing in new session with MCP active)
-2. **Wire story-based fields** — after migrations applied, `narrative_profile`, `compensation_signals`, `urgency`, `target_role_synonyms`, `functional_keywords` will actually persist to DB columns
-3. **3-pass pipeline is coded** — `lib/pipeline/` exists; it just needs DB migrations applied to go live
-4. **Resume generation** — auto-generate from profile, PDF export
+| Feature | Status |
+|---------|--------|
+| Resume PDF export | UI done; generation not coded |
+| Email outreach | Schema exists; drafting/sending not coded |
+| Follow companies / notifications | Schema exists; UI/logic not coded |
+| Advanced job filters (domain/industry in UI) | Schema exists; UI not wired |
+| LinkedIn / Indeed / Lever ATS | Not started |
+
+---
+
+## Next Steps (in order)
+
+1. **Run migrations 003–006** via Supabase MCP (unblocks everything below)
+2. **Verify story-based fields persist** — after migration, `narrative_profile`, `compensation_signals`, `urgency`, `target_role_synonyms`, `functional_keywords` will write to DB
+3. **Verify pipeline_state writes work** — `run()` and `continuePipeline()` are coded and wired; just need the table to exist
+4. **Resume PDF generation** — first uncoded feature; auto-generate from profile, PDF export
+5. **Outreach** — email drafting, Gmail OAuth, send + track
 
 ---
 
 ## Common Gotchas
 
-- Two files are both named `003_*` — one is `003_enhance_profile_data.sql` (profile fields) and one is `003_pipeline_state.sql` (pipeline table). Both must be run.
-- Locations in `scan_criteria` can be stored as array or object — `GET /api/criteria` normalizes this.
-- `SUPABASE_SERVICE_ROLE_KEY` may be named `SUPABASE_SECRET_KEY` on Vercel (the Supabase ↔ Vercel integration uses that name).
-- Never push to `main` directly. Always use the `claude/` prefixed branch.
+- Two files named `003_*` — `003_enhance_profile_data.sql` AND `003_pipeline_state.sql` — both must be run
+- `locations` in `scan_criteria` can be stored as array or object in DB — `GET /api/criteria` normalizes this
+- `SUPABASE_SERVICE_ROLE_KEY` may be named `SUPABASE_SECRET_KEY` on Vercel (Supabase ↔ Vercel integration names it that)
+- Never push to `main` — always use `claude/` prefixed branch
