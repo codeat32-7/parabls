@@ -90,10 +90,14 @@ export default function ResumePage() {
     setEditingSection(null);
   };
 
+  const handleExportPDF = () => {
+    window.print();
+  };
+
   return (
     <div className="max-w-4xl space-y-6">
       {/* Action Bar */}
-      <div className="flex items-center justify-between">
+      <div className="no-print flex items-center justify-between">
         <div className="flex items-center gap-2">
           {resume.isPublic && (
             <Badge variant="outline" className="gap-1">
@@ -107,7 +111,7 @@ export default function ResumePage() {
             <Eye className="mr-2 h-4 w-4" />
             Preview
           </Button>
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExportPDF}>
             <Download className="mr-2 h-4 w-4" />
             Export PDF
           </Button>
@@ -120,7 +124,7 @@ export default function ResumePage() {
 
       {/* Public Link */}
       {resume.isPublic && (
-        <Card className="bg-muted/50">
+        <Card className="no-print bg-muted/50">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -136,7 +140,7 @@ export default function ResumePage() {
       )}
 
       {/* Resume Content */}
-      <Card>
+      <Card id="resume-content">
         <CardContent className="p-8">
           {/* Header */}
           <div className="text-center mb-8">

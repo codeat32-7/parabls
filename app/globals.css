@@ -123,3 +123,73 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ── Print / PDF export styles ── */
+@media print {
+  /* Hide all UI chrome */
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Remove sidebar offset so resume fills the page */
+  .pl-64 {
+    padding-left: 0 !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  .min-h-screen {
+    min-height: unset !important;
+  }
+
+  body,
+  .bg-background {
+    background: #ffffff !important;
+  }
+
+  /* Remove card chrome — resume should look like a document */
+  #resume-content {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Hide all interactive buttons inside the resume card */
+  #resume-content button {
+    display: none !important;
+  }
+
+  /* Ensure headings are fully black */
+  h1, h2, h3 {
+    color: #111111 !important;
+  }
+
+  /* Lift muted text to a readable dark gray */
+  .text-muted-foreground {
+    color: #4b5563 !important;
+  }
+
+  /* Make skill badges print cleanly */
+  .badge {
+    border-color: #d1d5db !important;
+    color: #111111 !important;
+    background: transparent !important;
+  }
+
+  /* Separators should stay visible */
+  hr, [data-separator] {
+    border-color: #d1d5db !important;
+  }
+
+  /* Page setup */
+  @page {
+    size: A4 portrait;
+    margin: 0.65in 0.6in;
+  }
+}
